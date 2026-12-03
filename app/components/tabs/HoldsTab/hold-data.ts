@@ -1,11 +1,15 @@
 import { buildSearchIndex, searchMatches } from '@/lib/utils/search';
 import type { Hold } from '@/types';
 
-export type HoldStatus = 'unknown' | 'upcoming' | 'ended' | 'active';
+export type HoldStatus = 'unknown' | 'upcoming' | 'ended' | 'active' | 'cancelled';
 
 export function getHoldStatus(start?: string, end?: string): HoldStatus {
   if (!start) {
     return 'unknown';
+  }
+  // Cancelled entirely: kept with its end on or before its start (see isCancelledHold)
+  if (end && end <= start) {
+    return 'cancelled';
   }
   const today = new Date();
   const startDate = new Date(start);

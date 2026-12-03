@@ -3,7 +3,7 @@ import { errorHandler } from '@/lib/errorHandler';
 import { fetchRecentIntros } from '@/lib/supabase/intros';
 import { addBusinessDays } from '@/lib/utils/businessDays';
 import { normalizePersonKey, personKeyString } from '@/lib/utils/normalizePersonKey';
-import { isReminderActive } from '@/lib/utils/reminderUtils';
+import { gymDayUTC, isReminderActive, msUntilGymMidnight } from '@/lib/utils/reminderUtils';
 import type { Intro } from '@/types';
 
 export interface FollowUpRow extends Intro {
@@ -21,7 +21,7 @@ function getTier(row: Omit<FollowUpRow, 'tier'>, today: Date): 1 | 2 | 3 | 4 | 5
     if (row.firstDueDate < today) {
       return 1;
     }
-    if (row.firstDueDate.toDateString() === today.toDateString()) {
+    if (row.firstDueDate.getTime() === today.getTime()) {
       return 2;
     }
     return 5;
@@ -91,16 +91,11 @@ function toFollowUpRow(
   groupReminders: Map<string, string>,
   today: Date
 ): FollowUpRow {
-  const introDate = intro.date ? new Date(intro.date) : new Date(intro.created_at);
-  const firstDueDate = addBusinessDays(introDate, 2);
-  firstDueDate.setUTCHours(0, 0, 0, 0);
-
+  // Whole gym-time days: a contact logged in the evening counts on that day, not the UTC one.
+  const firstDueDate = addBusinessDays(gymDayUTC(intro.date ?? intro.created_at), 2);
   const secondDueDate = intro.followup_1_at
-    ? addBusinessDays(new Date(intro.followup_1_at), 5)
+    ? addBusinessDays(gymDayUTC(intro.followup_1_at), 5)
     : null;
-  if (secondDueDate) {
-    secondDueDate.setUTCHours(0, 0, 0, 0);
-  }
 
   const key = normalizePersonKey(intro.name, intro.email);
   const groupReminderAt =
@@ -112,7 +107,7 @@ function toFollowUpRow(
     secondDueDate,
     isFirstOverdue: !intro.followup_1_at && firstDueDate < today,
     isSecondOverdue: !!intro.followup_1_at && !!secondDueDate && secondDueDate < today,
-    isDueToday: !intro.followup_1_at && firstDueDate.toDateString() === today.toDateString(),
+    isDueToday: !intro.followup_1_at && firstDueDate.getTime() === today.getTime(),
     hasActiveReminder: isReminderActive(groupReminderAt),
   };
 
@@ -183,26 +178,11 @@ export function useFollowUps() {
     void load();
   }, [load]);
 
-  const [today, setToday] = useState(() => {
-    const d = new Date();
-    d.setUTCHours(0, 0, 0, 0);
-    return d;
-  });
+  const [today, setToday] = useState(() => gymDayUTC(new Date()));
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: today re-arms the timer after each midnight rollover
   useEffect(() => {
-    const msUntilMidnight = () => {
-      const now = new Date();
-      const midnight = new Date(now);
-      midnight.setUTCDate(midnight.getUTCDate() + 1);
-      midnight.setUTCHours(0, 0, 0, 0);
-      return midnight.getTime() - now.getTime();
-    };
-    const id = setTimeout(() => {
-      const d = new Date();
-      d.setUTCHours(0, 0, 0, 0);
-      setToday(d);
-    }, msUntilMidnight());
+    const id = setTimeout(() => setToday(gymDayUTC(new Date())), msUntilGymMidnight());
     return () => clearTimeout(id);
   }, [today]);
 

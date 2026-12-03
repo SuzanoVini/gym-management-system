@@ -1,3 +1,4 @@
+import { isCancelledHold } from '@/lib/utils/holds';
 import type { Cancellation, Hold, Intro, Signup } from '@/types';
 
 export interface JourneyEvent {
@@ -37,7 +38,9 @@ export function buildJourneyEvents(
     }
   }
 
-  for (const row of holds) {
+  // A hold cancelled entirely (end on or before start) never happened as far as the member's
+  // history goes.
+  for (const row of holds.filter((hold) => !isCancelledHold(hold))) {
     if (row.start) {
       nextEvents.push({
         date: row.start,

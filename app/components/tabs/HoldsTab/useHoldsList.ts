@@ -28,6 +28,8 @@ export function useHoldsList(holds: Hold[], filters: TabFilters) {
     upcoming: filteredHolds.filter((hold) => statusForHold(hold.start, hold.end) === 'upcoming')
       .length,
     ended: filteredHolds.filter((hold) => statusForHold(hold.start, hold.end) === 'ended').length,
+    cancelled: filteredHolds.filter((hold) => statusForHold(hold.start, hold.end) === 'cancelled')
+      .length,
   };
   return {
     sortOrder,

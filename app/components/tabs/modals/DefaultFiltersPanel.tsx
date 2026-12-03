@@ -33,6 +33,7 @@ const HOLD_STATUSES: Option[] = [
   { value: 'active', label: 'Active' },
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'ended', label: 'Ended' },
+  { value: 'cancelled', label: 'Cancelled' },
 ];
 
 const SCOPE_LABELS: Record<DefaultFilterScope, string> = {

@@ -5,9 +5,17 @@ interface HoldsSummaryProps {
   active: number;
   upcoming: number;
   ended: number;
+  cancelled: number;
 }
 
-export default function HoldsSummary({ total, active, upcoming, ended }: HoldsSummaryProps) {
+// Total counts real holds only; a hold cancelled entirely is shown on its own.
+export default function HoldsSummary({
+  total,
+  active,
+  upcoming,
+  ended,
+  cancelled,
+}: HoldsSummaryProps) {
   return (
     <KpiStrip
       items={[
@@ -15,6 +23,7 @@ export default function HoldsSummary({ total, active, upcoming, ended }: HoldsSu
         { label: 'Active', value: active },
         { label: 'Upcoming', value: upcoming },
         { label: 'Ended', value: ended },
+        { label: 'Cancelled', value: cancelled },
       ]}
     />
   );

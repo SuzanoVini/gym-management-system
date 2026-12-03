@@ -1,6 +1,7 @@
 import { getEmailTextBody, getZenPlannerCancellationEmails } from '@/lib/gmail';
 import { parseCancellationEmail } from '@/lib/services/cancellation-parser';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { holdChangesForCancellation } from '@/lib/utils/holds';
 
 function ageToGroup(age: number): string | null {
   if (age >= 3 && age <= 6) {
@@ -52,20 +53,21 @@ async function closeActiveHold(
   target: CancellationTarget,
   errors: string[]
 ): Promise<void> {
-  const { data: activeHold } = await supabase
+  const { data: openHolds, error: readError } = await supabase
     .from('holds')
-    .select('id')
+    .select('id, start, end')
     .eq('name_normalized', target.nameKey)
     .or(`end.is.null,end.gte.${target.date}`)
-    .order('start', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (activeHold) {
+    .order('start', { ascending: false });
+  if (readError) {
+    errors.push(`Hold lookup failed for ${target.name}: ${readError.message}`);
+    return;
+  }
+  for (const change of holdChangesForCancellation(openHolds ?? [], target.date)) {
     const { error: closeError } = await supabase
       .from('holds')
-      .update({ end: target.date })
-      .eq('id', activeHold.id);
+      .update({ end: change.end })
+      .eq('id', change.id);
     if (closeError) {
       errors.push(`Hold close failed for ${target.name}: ${closeError.message}`);
     }

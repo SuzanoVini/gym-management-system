@@ -1,6 +1,7 @@
 // app/lib/supabase/holds.ts
 
 import type { PostgrestResponse, PostgrestSingleResponse } from '@supabase/supabase-js';
+import { holdChangesForCancellation } from '@/lib/utils/holds';
 import type { Hold, HoldFormData } from '@/types';
 import { supabase } from './client';
 
@@ -60,25 +61,20 @@ export const subscribeToHolds = (callback: (payload: unknown) => void) => {
 };
 
 export const closeActiveHold = async (name: string, cancellationDate: string): Promise<void> => {
-  const { data: hold } = await supabase
+  const { data: openHolds, error: readError } = await supabase
     .from('holds')
-    .select('id')
-    .ilike('name', name.toLowerCase().trim())
+    .select('id, start, end')
+    // Exact key, not ilike: "%" or "_" in a name would match other members' holds.
+    .eq('name_normalized', name.toLowerCase().trim())
     .or(`end.is.null,end.gte.${cancellationDate}`)
-    .order('start', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (!hold) {
-    return;
+    .order('start', { ascending: false });
+  if (readError) {
+    throw readError;
   }
-
-  const { error } = await supabase
-    .from('holds')
-    .update({ end: cancellationDate })
-    .eq('id', hold.id);
-
-  if (error) {
-    throw error;
+  for (const change of holdChangesForCancellation(openHolds ?? [], cancellationDate)) {
+    const { error } = await supabase.from('holds').update({ end: change.end }).eq('id', change.id);
+    if (error) {
+      throw error;
+    }
   }
 };
