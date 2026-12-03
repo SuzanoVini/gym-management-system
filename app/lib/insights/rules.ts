@@ -6,12 +6,7 @@ import {
   holdExpiryWatchlist,
   positiveMilestone,
 } from './rules/monthly';
-import {
-  ageGroupCancellationConcentration,
-  reEngagementWindow,
-  retentionMomentumNegative,
-  speedToFirstContact,
-} from './rules/retention';
+import { reEngagementWindow, speedToFirstContact } from './rules/retention';
 import { earlyCancellations, lowShowRate } from './rules/standards';
 export {
   attendanceDropOff,
@@ -19,8 +14,6 @@ export {
   holdExpiryWatchlist,
   cancellationSpikeVsBaseline,
   positiveMilestone,
-  retentionMomentumNegative,
-  ageGroupCancellationConcentration,
   reEngagementWindow,
   speedToFirstContact,
   earlyCancellations,
@@ -46,71 +39,6 @@ export interface InsightRuleInput {
 
 export type InsightRule = (input: InsightRuleInput) => Insight | null;
 
-export const seasonalTravelCancellations: InsightRule = ({ cancellations, revenuePerMember }) => {
-  const travelCancels = cancellations.filter(
-    (c) =>
-      c.reason?.toLowerCase().includes('travel') ||
-      c.reason?.toLowerCase().includes('vacation') ||
-      c.reason?.toLowerCase().includes('summer')
-  );
-
-  if (travelCancels.length <= 8) {
-    return null;
-  }
-
-  return {
-    id: 'seasonal-travel-cancellations',
-    title: 'Travel Cancellations: A Hold Could Have Kept These Members',
-    message: `${travelCancels.length} members cancelled because of travel in this period.
-
-A hold keeps the membership and adds the paused time onto the end, so they don't lose what they paid for.`,
-    icon: 'Calendar',
-    color: 'red',
-    priority: 'high',
-    impact: `Each member kept is about $${revenuePerMember.toLocaleString()}/month`,
-    standard: 'Gym hold policy',
-    actions: [
-      'Offer a hold before processing any travel cancellation',
-      'Two hold months a year are free, then $20 a month',
-      'Set an end date, with the request in at least 2 business days before the next payment',
-      'Contact members who cancelled for travel when they are due back',
-    ],
-    category: 'retention',
-  };
-};
-
-export const negativeGrowth: InsightRule = ({ intros, signups, cancellations }) => {
-  const { totalSignups, totalCancellations, netGrowth } = computeCoreMetrics({
-    intros,
-    signups,
-    cancellations,
-  });
-  if (netGrowth >= 0) {
-    return null;
-  }
-
-  return {
-    id: 'negative-growth',
-    title: 'More Cancellations Than Sign-ups',
-    message: `Net loss of ${Math.abs(netGrowth)} members in this period.
-Sign-ups: ${totalSignups}
-Cancellations: ${totalCancellations}
-
-Students stay when they feel they belong, feel safe and can see themselves growing, so look at the student experience first.`,
-    icon: 'TrendingDown',
-    color: 'red',
-    priority: 'high',
-    standard: 'Student experience: belonging, safety and growth',
-    actions: [
-      'Greet every student personally and help anyone without a partner find one',
-      'Check in with each new member during their first 30 days',
-      'Check that classes start and finish on time, with the same quality on any day',
-      'Call members who stop coming, before they ask to cancel',
-    ],
-    category: 'retention',
-  };
-};
-
 export const lowConversionRate: InsightRule = ({
   intros,
   signups,
@@ -124,11 +52,11 @@ export const lowConversionRate: InsightRule = ({
     cancellations,
   });
 
-  if (conversionRate >= 30 || attendedIntros <= 10) {
+  const gapTo40 = Math.ceil(0.4 * attendedIntros) - signupsFromIntros;
+  // The target is 40%, so that is the trigger; a gap under 3 sign-ups is noise at this size.
+  if (conversionRate >= 40 || attendedIntros < 20 || gapTo40 < 3) {
     return null;
   }
-
-  const gapTo40 = Math.ceil(0.4 * attendedIntros) - signupsFromIntros;
 
   return {
     id: 'low-conversion-rate',
@@ -153,13 +81,10 @@ ${gapTo40} more sign-ups would reach the gym's 40% target.`,
 
 /** Answer "what happened in the selected period", so they follow the date filter. */
 export const RANGE_INSIGHT_RULES: InsightRule[] = [
-  seasonalTravelCancellations,
   topCancellationReason,
-  negativeGrowth,
   lowConversionRate,
   lowShowRate,
   speedToFirstContact,
-  ageGroupCancellationConcentration,
 ];
 
 /** Answer "what needs attention now", so they always see every record. */
@@ -167,7 +92,6 @@ export const CURRENT_INSIGHT_RULES: InsightRule[] = [
   holdExpiryWatchlist,
   cancellationSpikeVsBaseline,
   positiveMilestone,
-  retentionMomentumNegative,
   reEngagementWindow,
   earlyCancellations,
   attendanceDropOff,

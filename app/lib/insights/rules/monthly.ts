@@ -1,6 +1,8 @@
 import { isCancelledHold } from '@/lib/utils/holds';
 import { cancellationDate, parseRecordDate, signupDate } from '@/lib/utils/recordDate';
+import type { Cancellation } from '@/types';
 import type { InsightRule } from '../rules';
+import { isRealExit, reasonCategory } from './cancellation';
 
 function monthKey(date: Date): number {
   return date.getFullYear() * 12 + date.getMonth();
@@ -29,14 +31,33 @@ function countRecordsByMonth<T>(
   return countsByMonth;
 }
 
-export const holdExpiryWatchlist: InsightRule = ({ holds, now }) => {
-  const sevenDaysOut = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+export const holdExpiryWatchlist: InsightRule = ({ holds, cancellations, now }) => {
+  // Whole days: a hold ending today is still on the list until tomorrow.
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const sevenDaysOut = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
+  const cancelledSince = (name: string, start: Date | null) =>
+    cancellations.some((c) => {
+      const date = cancellationDate(c);
+      return (
+        isRealExit(c) &&
+        c.name.toLowerCase().trim() === name.toLowerCase().trim() &&
+        date !== null &&
+        (start === null || date >= start)
+      );
+    });
   const expiringSoon = holds.filter((hold) => {
     if (isCancelledHold(hold)) {
       return false;
     }
+    const start = parseRecordDate(hold.start);
     const end = parseRecordDate(hold.end);
-    return end !== null && end >= now && end <= sevenDaysOut;
+    return (
+      end !== null &&
+      end >= today &&
+      end <= sevenDaysOut &&
+      (start === null || start <= now) &&
+      !cancelledSince(hold.name, start)
+    );
   });
 
   if (expiringSoon.length === 0) {
@@ -66,9 +87,23 @@ export const holdExpiryWatchlist: InsightRule = ({ holds, now }) => {
   };
 };
 
+function reasonBreakdown(cancellations: Cancellation[]): string {
+  const counts = new Map<string, number>();
+  for (const c of cancellations) {
+    const label = reasonCategory(c.reason);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([label, n]) => `• ${label}: ${n}`)
+    .join('\n');
+}
+
+// The last full month against the five before it: a month still in progress can't be compared.
 export const cancellationSpikeVsBaseline: InsightRule = ({ cancellations, now }) => {
-  const currentKey = monthKey(now);
-  const countsByMonth = countRecordsByMonth(cancellations, cancellationDate, currentKey, 6);
+  const currentKey = monthKey(now) - 1;
+  const exits = cancellations.filter(isRealExit);
+  const countsByMonth = countRecordsByMonth(exits, cancellationDate, currentKey, 6);
   const currentCount = countsByMonth.get(currentKey) ?? 0;
   const priorKeys = Array.from({ length: 5 }, (_, i) => currentKey - 1 - i);
   const priorCounts = priorKeys.map((key) => countsByMonth.get(key) ?? 0);
@@ -81,19 +116,29 @@ export const cancellationSpikeVsBaseline: InsightRule = ({ cancellations, now })
   if (baseline <= 0 || currentCount < baseline * 1.5 || currentCount - baseline < 3) {
     return null;
   }
+  const monthName = new Date(Math.floor(currentKey / 12), currentKey % 12, 1).toLocaleString(
+    'en-CA',
+    { month: 'long' }
+  );
+  const reasonLines = reasonBreakdown(
+    exits.filter((c) => {
+      const date = cancellationDate(c);
+      return date !== null && monthKey(date) === currentKey;
+    })
+  );
 
   return {
-    id: 'cancellation-spike-vs-baseline',
-    title: `Cancellations Spiking — ${currentCount} vs ${baseline.toFixed(1)} Average`,
-    message: `This month's ${currentCount} cancellations are well above the trailing 5-month average of ${baseline.toFixed(1)}.\n\nA spike this size is worth investigating before it becomes a trend.`,
+    // One id per month, so dismissing one month's card can't hide a later month's.
+    id: `cancellation-spike-${currentKey}`,
+    title: `${monthName} Cancellations Above Average: ${currentCount} vs ${baseline.toFixed(1)}`,
+    message: `${monthName} had ${currentCount} cancellations, against an average of ${baseline.toFixed(1)} over the five months before.\n\nBy reason:\n${reasonLines}`,
     icon: 'AlertTriangle',
     color: 'red',
     priority: 'high',
     standard: 'Sales: cancellation call',
     actions: [
-      "Review this month's cancellation reasons for a common thread",
-      'Check for a recent pricing, schedule, or staffing change',
-      'Call the 3 most recent cancellations to ask what changed',
+      'Look for a common thread in the reasons above',
+      'Check for a pricing, schedule, or staffing change that month',
     ],
     category: 'retention',
   };
@@ -101,9 +146,9 @@ export const cancellationSpikeVsBaseline: InsightRule = ({ cancellations, now })
 
 export const positiveMilestone: InsightRule = ({ signups, now }) => {
   const currentKey = monthKey(now);
-  const countsByMonth = countRecordsByMonth(signups, signupDate, currentKey, 12);
+  const countsByMonth = countRecordsByMonth(signups, signupDate, currentKey, 13);
   const currentCount = countsByMonth.get(currentKey) ?? 0;
-  const priorKeys = Array.from({ length: 11 }, (_, i) => currentKey - 1 - i);
+  const priorKeys = Array.from({ length: 12 }, (_, i) => currentKey - 1 - i);
   const priorCounts = priorKeys
     .map((key) => countsByMonth.get(key) ?? 0)
     .filter((count) => count > 0);
@@ -119,15 +164,13 @@ export const positiveMilestone: InsightRule = ({ signups, now }) => {
   return {
     id: 'positive-milestone-best-signup-month',
     title: `Best Signup Month in Over a Year — ${currentCount} Sign-ups`,
-    message: `This month's ${currentCount} sign-ups beat every month in the trailing year (previous best: ${best}).\n\nWorth celebrating — and worth understanding what worked so it can be repeated.`,
+    message: `This month's ${currentCount} sign-ups are the highest count of the last 12 months (previous best: ${best}).`,
     icon: 'TrendingUp',
     color: 'green',
     priority: 'low',
-    impact: 'Recognizing what worked helps repeat it',
     actions: [
-      'Note what changed this month (promotion, season, staffing, referrals)',
       'Share the win with the team',
-      'Consider repeating whatever drove the increase',
+      'Note anything that was different this month, in case it is worth repeating',
     ],
     category: 'growth',
   };

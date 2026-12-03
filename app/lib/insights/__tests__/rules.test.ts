@@ -1,17 +1,15 @@
 import type { Cancellation, Hold, Intro, Signup } from '@/types';
 import {
-  ageGroupCancellationConcentration,
   cancellationSpikeVsBaseline,
   holdExpiryWatchlist,
   type InsightRuleInput,
   lowConversionRate,
-  negativeGrowth,
   positiveMilestone,
   reEngagementWindow,
-  retentionMomentumNegative,
   speedToFirstContact,
   topCancellationReason,
 } from '../rules';
+import { reasonCategory } from '../rules/cancellation';
 
 const NOW = new Date('2026-07-17T12:00:00Z');
 
@@ -90,30 +88,43 @@ describe('topCancellationReason', () => {
     expect(topCancellationReason(baseInput({ cancellations }))).toBeNull();
   });
 
-  it('picks the most frequent reason and tailors advice by keyword', () => {
+  it('picks the most frequent actionable reason and tailors the advice', () => {
     const cancellations = [
       ...Array.from({ length: 5 }, () => cancellation({ reason: 'Financial' })),
       ...Array.from({ length: 2 }, () => cancellation({ reason: 'Moving' })),
     ];
     const insight = topCancellationReason(baseInput({ cancellations }));
-    expect(insight?.title).toContain('"Financial" (5 cancellations)');
+    expect(insight?.title).toContain('"Financial" (5 of 7)');
     expect(insight?.message).toContain('Price sensitivity');
+  });
+
+  it('merges synonyms and gives no card for reasons the gym cannot change', () => {
+    const cancellations = [
+      ...Array.from({ length: 4 }, () => cancellation({ reason: 'Moving' })),
+      ...Array.from({ length: 4 }, () => cancellation({ reason: 'Move' })),
+      ...Array.from({ length: 3 }, () => cancellation({ reason: 'No time' })),
+    ];
+    expect(topCancellationReason(baseInput({ cancellations }))).toBeNull();
+  });
+
+  it('leaves upgrades and administrative drops out of the total', () => {
+    const cancellations = [
+      ...Array.from({ length: 5 }, () => cancellation({ reason: 'No time' })),
+      ...Array.from({ length: 20 }, () => cancellation({ reason: 'Membership Upgrade' })),
+    ];
+    expect(topCancellationReason(baseInput({ cancellations }))?.title).toContain('(5 of 5)');
   });
 });
 
-describe('negativeGrowth', () => {
-  it('returns null when signups meet or exceed cancellations', () => {
-    const signups = [signup(), signup()];
-    const cancellations = [cancellation()];
-    expect(negativeGrowth(baseInput({ signups, cancellations }))).toBeNull();
-  });
-
-  it('fires and reports both counts when cancellations exceed signups', () => {
-    const signups = [signup()];
-    const cancellations = [cancellation(), cancellation(), cancellation()];
-    const insight = negativeGrowth(baseInput({ signups, cancellations }));
-    expect(insight?.message).toContain('Net loss of 2 members');
-    expect(insight?.message).toContain('Cancellations: 3');
+describe('reasonCategory', () => {
+  it('folds the variants staff actually type', () => {
+    expect(reasonCategory('Move')).toBe('Moving');
+    expect(reasonCategory('Distance from work')).toBe('Moving');
+    expect(reasonCategory('Transfered to another Gym')).toBe('Another gym');
+    expect(reasonCategory('No interested')).toBe('No interest');
+    expect(reasonCategory('No Reason')).toBe('Unknown');
+    expect(reasonCategory('Medical Reason')).toBe('Medical or injury');
+    expect(reasonCategory('Administrative Drop')).toBe('Not churn');
   });
 });
 
@@ -123,181 +134,184 @@ describe('lowConversionRate', () => {
   const joined = (count: number, prefix = 'Person') =>
     Array.from({ length: count }, (_, i) => signup({ name: `${prefix} ${i}` }));
 
-  it('returns null when attended volume is at or below 10', () => {
-    expect(lowConversionRate(baseInput({ intros: attended(10) }))).toBeNull();
+  it('returns null below 20 attended intros', () => {
+    expect(lowConversionRate(baseInput({ intros: attended(19) }))).toBeNull();
   });
 
-  it('returns null when conversion rate is at or above 30%', () => {
-    const input = baseInput({ intros: attended(12), signups: joined(4) });
-    expect(lowConversionRate(input)).toBeNull(); // 4/12 = 33%
+  it('returns null at or above the 40% target', () => {
+    expect(lowConversionRate(baseInput({ intros: attended(20), signups: joined(8) }))).toBeNull();
   });
 
-  it('fires below 30% conversion, matching the Overview funnel figure', () => {
-    const input = baseInput({ intros: attended(12), signups: joined(2) });
-    const insight = lowConversionRate(input);
+  it('returns null when fewer than 3 sign-ups short of the target', () => {
+    // 6/20 = 30%: 2 short of 40%
+    expect(lowConversionRate(baseInput({ intros: attended(20), signups: joined(6) }))).toBeNull();
+  });
+
+  it('fires below 40%, matching the Overview funnel figure', () => {
+    const insight = lowConversionRate(baseInput({ intros: attended(20), signups: joined(4) }));
     expect(insight?.id).toBe('low-conversion-rate');
-    expect(insight?.title).toContain('16.7%');
-    expect(insight?.message).toContain('2 of 12');
+    expect(insight?.title).toContain('20.0%');
+    expect(insight?.message).toContain('4 of 20');
   });
 
   it('counts intros marked Completed, which used to drop out of the rate', () => {
-    const intros = attended(12).map((i) => ({ ...i, status: 'Completed' as const }));
-    expect(lowConversionRate(baseInput({ intros, signups: joined(4) }))).toBeNull();
-  });
-});
-
-describe('retentionMomentumNegative', () => {
-  it('returns null without a comparable prior-window baseline', () => {
-    const signups = [signup({ created_at: isoDaysAgo(5) })];
-    expect(retentionMomentumNegative(baseInput({ signups }))).toBeNull();
-  });
-
-  it('fires when recent signups drop more than 20% vs the prior window', () => {
-    const signups = [
-      signup({ created_at: isoDaysAgo(45) }),
-      signup({ created_at: isoDaysAgo(50) }),
-    ];
-    const cancellations = [
-      cancellation({ created_at: isoDaysAgo(10) }),
-      cancellation({ created_at: isoDaysAgo(45) }),
-    ];
-    const insight = retentionMomentumNegative(baseInput({ signups, cancellations }));
-    expect(insight?.id).toBe('retention-momentum-negative');
-  });
-});
-
-describe('ageGroupCancellationConcentration', () => {
-  it('returns null below the 10-cancellation sample size', () => {
-    const cancellations = Array.from({ length: 5 }, () => cancellation({ age_group: 'Adult' }));
-    expect(ageGroupCancellationConcentration(baseInput({ cancellations }))).toBeNull();
-  });
-
-  it('fires when one age group exceeds 40% of a large-enough sample', () => {
-    const cancellations = [
-      ...Array.from({ length: 8 }, () => cancellation({ age_group: 'Adult' })),
-      ...Array.from({ length: 4 }, () => cancellation({ age_group: 'Kids' })),
-    ];
-    const insight = ageGroupCancellationConcentration(baseInput({ cancellations }));
-    expect(insight?.title).toContain('Adult Age Group = 67% of Cancellations');
+    const intros = attended(20).map((i) => ({ ...i, status: 'Completed' as const }));
+    expect(lowConversionRate(baseInput({ intros, signups: joined(4) }))).not.toBeNull();
   });
 });
 
 describe('reEngagementWindow', () => {
-  it('returns null below 2 recoverable cancellations', () => {
-    const cancellations = [cancellation({ reason: 'Financial', created_at: isoDaysAgo(10) })];
-    expect(reEngagementWindow(baseInput({ cancellations }))).toBeNull();
-  });
-
-  it('ignores cancellations older than 60 days', () => {
+  it('waits 30 days before suggesting a call', () => {
     const cancellations = [
-      cancellation({ reason: 'Financial', created_at: isoDaysAgo(70) }),
-      cancellation({ reason: 'Schedule', created_at: isoDaysAgo(75) }),
+      cancellation({ reason: 'Financial', date: isoDaysAgo(10).slice(0, 10) }),
     ];
     expect(reEngagementWindow(baseInput({ cancellations }))).toBeNull();
   });
 
-  it('fires for recent recoverable-reason cancellations', () => {
+  it('skips reasons that cannot change, like moving', () => {
+    const cancellations = [cancellation({ reason: 'Moving', date: isoDaysAgo(40).slice(0, 10) })];
+    expect(reEngagementWindow(baseInput({ cancellations }))).toBeNull();
+  });
+
+  it('skips people who already signed up again', () => {
+    const cancellations = [cancellation({ reason: 'No time', date: isoDaysAgo(40).slice(0, 10) })];
+    const signups = [signup({ membership_date: isoDaysAgo(10).slice(0, 10) })];
+    expect(reEngagementWindow(baseInput({ cancellations, signups }))).toBeNull();
+  });
+
+  it('lists everyone who left 30-90 days ago for time or money', () => {
     const cancellations = [
-      cancellation({ reason: 'Financial', created_at: isoDaysAgo(10) }),
-      cancellation({ reason: 'Personal', created_at: isoDaysAgo(20) }),
+      cancellation({ name: 'Alex Rivera', reason: 'Financial', date: isoDaysAgo(40).slice(0, 10) }),
+      cancellation({ name: 'Sam Lee', reason: 'No time', date: isoDaysAgo(80).slice(0, 10) }),
+      cancellation({ name: 'Old Timer', reason: 'No time', date: isoDaysAgo(120).slice(0, 10) }),
     ];
     const insight = reEngagementWindow(baseInput({ cancellations }));
-    expect(insight?.id).toBe('re-engagement-window');
-    expect(insight?.title).toContain('2 Recently Cancelled');
+    expect(insight?.id).toBe('cancellation-call-list');
+    expect(insight?.title).toContain('2 Former Members');
+    expect(insight?.message).toContain('Alex Rivera (Financial');
+    expect(insight?.message).not.toContain('Old Timer');
   });
 });
 
 describe('speedToFirstContact', () => {
-  it('returns null with fewer than 5 followed-up intros', () => {
-    const intros = Array.from({ length: 4 }, () =>
+  // NOW is Friday Jul 17. A Monday Jul 6 intro is due Wednesday Jul 8.
+  const followed = (count: number, followup_1_at: string) =>
+    Array.from({ length: count }, (_, i) =>
       intro({
         attended: 'Yes',
-        date: '2026-07-01',
-        followup_1_at: '2026-07-06T00:00:00Z', // 3 business days later
+        date: '2026-07-06',
+        followup_1_at,
+        name: `Lead ${followup_1_at} ${i}`,
       })
     );
-    expect(speedToFirstContact(baseInput({ intros }))).toBeNull();
+  const WED_EVENING = '2026-07-09T02:00:00Z'; // 7pm Wednesday in gym time
+  const FRIDAY = '2026-07-10T18:00:00Z';
+
+  it('returns null with fewer than 10 intros due', () => {
+    expect(speedToFirstContact(baseInput({ intros: followed(9, FRIDAY) }))).toBeNull();
   });
 
-  it('returns null when median latency is at or below 2 business days', () => {
-    const intros = Array.from({ length: 6 }, () =>
-      intro({
-        attended: 'Yes',
-        date: '2026-07-06', // Monday
-        followup_1_at: '2026-07-08T00:00:00Z', // Wednesday = 2 business days
-      })
-    );
-    expect(speedToFirstContact(baseInput({ intros }))).toBeNull();
+  it('counts a contact on the evening of the due date as on time', () => {
+    expect(speedToFirstContact(baseInput({ intros: followed(10, WED_EVENING) }))).toBeNull();
   });
 
-  it('fires with a per-staff breakdown when median latency exceeds 2 business days', () => {
-    const intros = Array.from({ length: 6 }, () =>
-      intro({
-        attended: 'Yes',
-        date: '2026-07-06', // Monday
-        followup_1_at: '2026-07-10T00:00:00Z', // Friday = 4 business days
-        staff: 'Alpha Instructor',
-      })
-    );
+  it('fires with per-staff counts when 30%+ miss the deadline', () => {
+    const intros = [...followed(4, FRIDAY), ...followed(6, WED_EVENING)];
     const insight = speedToFirstContact(baseInput({ intros }));
-    expect(insight?.id).toBe('speed-to-first-contact');
-    expect(insight?.message).toContain('Alpha Instructor');
+    expect(insight?.id).toBe('late-first-follow-ups');
+    expect(insight?.title).toContain('4 of 10');
+    expect(insight?.message).toContain('Alpha Instructor: 4 of 10 late');
+    expect(insight?.message).toContain('2 business days late');
   });
 
-  it('ignores intros that never got followed up', () => {
-    const intros = Array.from({ length: 6 }, () => intro({ attended: 'Yes' }));
-    expect(speedToFirstContact(baseInput({ intros }))).toBeNull();
+  it('counts overdue intros nobody contacted, but not ones that signed up on the spot', () => {
+    const waiting = Array.from({ length: 3 }, (_, i) =>
+      intro({ attended: 'Yes', date: '2026-07-06', name: `Waiting ${i}` })
+    );
+    const signedOnTheSpot = Array.from({ length: 5 }, () =>
+      intro({ attended: 'Yes', date: '2026-07-06', signed_up: 'Yes' })
+    );
+    const insight = speedToFirstContact(
+      baseInput({ intros: [...waiting, ...signedOnTheSpot, ...followed(7, WED_EVENING)] })
+    );
+    expect(insight?.title).toContain('3 of 10');
+    expect(insight?.message).toContain('Waiting 0 (no contact yet)');
   });
 });
 
 describe('holdExpiryWatchlist', () => {
+  const inDays = (days: number) => {
+    const d = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
   it('returns null when no holds end within 7 days', () => {
-    const holds = [hold({ end: isoDaysAgo(-30).slice(0, 10) })];
-    expect(holdExpiryWatchlist(baseInput({ holds }))).toBeNull();
+    expect(holdExpiryWatchlist(baseInput({ holds: [hold({ end: inDays(30) })] }))).toBeNull();
   });
 
-  it('fires for holds ending within the next 7 days', () => {
-    const soon = new Date(NOW);
-    soon.setUTCDate(soon.getUTCDate() + 3);
-    const holds = [hold({ end: soon.toISOString().slice(0, 10), name: 'Alex Rivera' })];
+  it('fires for holds ending within the next 7 days, including today', () => {
+    const holds = [
+      hold({ end: inDays(3), name: 'Alex Rivera' }),
+      hold({ end: inDays(0), name: 'Sam Lee' }),
+    ];
     const insight = holdExpiryWatchlist(baseInput({ holds }));
     expect(insight?.id).toBe('hold-expiry-watchlist');
     expect(insight?.message).toContain('Alex Rivera');
+    expect(insight?.message).toContain('Sam Lee');
+  });
+
+  it('skips holds that have not started or whose member has since cancelled', () => {
+    const holds = [
+      hold({ start: inDays(1), end: inDays(5), name: 'Future Hold' }),
+      hold({ start: inDays(-20), end: inDays(5), name: 'Gone Member' }),
+    ];
+    const cancellations = [cancellation({ name: 'Gone Member', date: inDays(-2) })];
+    expect(holdExpiryWatchlist(baseInput({ holds, cancellations }))).toBeNull();
   });
 
   it('ignores open-ended holds with no end date', () => {
-    const holds = [hold()];
-    expect(holdExpiryWatchlist(baseInput({ holds }))).toBeNull();
+    expect(holdExpiryWatchlist(baseInput({ holds: [hold()] }))).toBeNull();
   });
 });
 
 describe('cancellationSpikeVsBaseline', () => {
-  it('returns null without at least 3 months of prior baseline data', () => {
-    const cancellations = Array.from({ length: 10 }, () =>
-      cancellation({ created_at: isoMonthsAgo(0) })
+  // isoMonthsAgo(1) is the last full month; 2-6 are its baseline.
+  const months = (counts: number[], reason?: string) =>
+    counts.flatMap((n, i) =>
+      Array.from({ length: n }, () =>
+        cancellation({ created_at: isoMonthsAgo(i + 1), ...(reason ? { reason } : {}) })
+      )
     );
-    expect(cancellationSpikeVsBaseline(baseInput({ cancellations, now: NOW }))).toBeNull();
+
+  it('returns null without at least 3 months of prior baseline data', () => {
+    expect(cancellationSpikeVsBaseline(baseInput({ cancellations: months([10]) }))).toBeNull();
   });
 
-  it('returns null when the current month is not a meaningful spike', () => {
-    const cancellations = [
-      ...Array.from({ length: 3 }, () => cancellation({ created_at: isoMonthsAgo(0) })),
-      ...Array.from({ length: 3 }, () => cancellation({ created_at: isoMonthsAgo(1) })),
-      ...Array.from({ length: 3 }, () => cancellation({ created_at: isoMonthsAgo(2) })),
-      ...Array.from({ length: 3 }, () => cancellation({ created_at: isoMonthsAgo(3) })),
-    ];
-    expect(cancellationSpikeVsBaseline(baseInput({ cancellations, now: NOW }))).toBeNull();
+  it('returns null when the last month is not a meaningful spike', () => {
+    expect(
+      cancellationSpikeVsBaseline(baseInput({ cancellations: months([3, 3, 3, 3]) }))
+    ).toBeNull();
   });
 
-  it('fires when the current month well exceeds the trailing baseline', () => {
+  it('ignores the month still in progress', () => {
     const cancellations = [
       ...Array.from({ length: 10 }, () => cancellation({ created_at: isoMonthsAgo(0) })),
-      ...Array.from({ length: 2 }, () => cancellation({ created_at: isoMonthsAgo(1) })),
-      ...Array.from({ length: 2 }, () => cancellation({ created_at: isoMonthsAgo(2) })),
-      ...Array.from({ length: 2 }, () => cancellation({ created_at: isoMonthsAgo(3) })),
+      ...months([2, 2, 2, 2]),
     ];
-    const insight = cancellationSpikeVsBaseline(baseInput({ cancellations, now: NOW }));
-    expect(insight?.id).toBe('cancellation-spike-vs-baseline');
+    expect(cancellationSpikeVsBaseline(baseInput({ cancellations }))).toBeNull();
+  });
+
+  it('leaves upgrades out of the count', () => {
+    const cancellations = [...months([10], 'Membership Upgrade'), ...months([0, 2, 2, 2])];
+    expect(cancellationSpikeVsBaseline(baseInput({ cancellations }))).toBeNull();
+  });
+
+  it('fires when the last full month well exceeds the five before it, with reasons', () => {
+    const cancellations = [...months([10], 'No time'), ...months([0, 2, 2, 2])];
+    const insight = cancellationSpikeVsBaseline(baseInput({ cancellations }));
+    expect(insight?.id).toMatch(/^cancellation-spike-\d+$/);
+    expect(insight?.title).toContain('June');
+    expect(insight?.message).toContain('No time: 10');
   });
 });
 
@@ -307,15 +321,13 @@ describe('positiveMilestone', () => {
     expect(positiveMilestone(baseInput({ signups, now: NOW }))).toBeNull();
   });
 
-  it('returns null when the current month does not beat the trailing best', () => {
+  it('compares against a full 12 prior months', () => {
     const signups = [
-      ...Array.from({ length: 5 }, () => signup({ created_at: isoMonthsAgo(0) })),
-      ...Array.from({ length: 10 }, () => signup({ created_at: isoMonthsAgo(1) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(2) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(3) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(4) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(5) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(6) })),
+      ...Array.from({ length: 8 }, () => signup({ created_at: isoMonthsAgo(0) })),
+      ...Array.from({ length: 9 }, () => signup({ created_at: isoMonthsAgo(12) })),
+      ...[1, 2, 3, 4, 5, 6].flatMap((m) =>
+        Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(m) }))
+      ),
     ];
     expect(positiveMilestone(baseInput({ signups, now: NOW }))).toBeNull();
   });
@@ -323,12 +335,9 @@ describe('positiveMilestone', () => {
   it('fires when the current month beats every month in the trailing year', () => {
     const signups = [
       ...Array.from({ length: 12 }, () => signup({ created_at: isoMonthsAgo(0) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(1) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(2) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(3) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(4) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(5) })),
-      ...Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(6) })),
+      ...[1, 2, 3, 4, 5, 6].flatMap((m) =>
+        Array.from({ length: 3 }, () => signup({ created_at: isoMonthsAgo(m) }))
+      ),
     ];
     const insight = positiveMilestone(baseInput({ signups, now: NOW }));
     expect(insight?.id).toBe('positive-milestone-best-signup-month');

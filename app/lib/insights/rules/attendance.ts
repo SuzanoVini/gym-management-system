@@ -64,7 +64,7 @@ export const attendanceDropOff: InsightRule = ({
   return {
     id: 'attendance-drop-off',
     title: `${count} Active Member${count === 1 ? '' : 's'} Not Training`,
-    message: `${count} active member${count === 1 ? ' has' : 's have'} not checked in for ${ATTENDANCE_GAP_DAYS}+ days:\n\n${names}${more}\n\nMembers stop coming before they cancel, so this is the earliest point to reach out.`,
+    message: `${count} active member${count === 1 ? ' has' : 's have'} not checked in for ${ATTENDANCE_GAP_DAYS}+ days:\n\n${names}${more}\n\nA long gap often comes before a cancellation, so a friendly check-in now is worth it.`,
     icon: 'UserMinus',
     color: 'orange',
     priority: 'high',

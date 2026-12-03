@@ -5,7 +5,6 @@ import {
   type InsightRuleInput,
   lowShowRate,
   reEngagementWindow,
-  retentionMomentumNegative,
   topCancellationReason,
 } from '../../rules';
 
@@ -92,17 +91,6 @@ describe('imported history', () => {
     ];
     expect(cancellationSpikeVsBaseline(baseInput({ cancellations }))).toBeNull();
   });
-
-  it('momentum rule ignores signups imported recently', () => {
-    const signups = Array.from({ length: 5 }, () =>
-      signup({ membership_date: '2025-02-01', created_at: importedYesterday })
-    );
-    const cancellations = [
-      cancellation({ created_at: isoDaysAgo(5) }),
-      cancellation({ created_at: isoDaysAgo(40) }),
-    ];
-    expect(retentionMomentumNegative(baseInput({ signups, cancellations }))).toBeNull();
-  });
 });
 
 describe('topCancellationReason grouping', () => {
@@ -112,7 +100,7 @@ describe('topCancellationReason grouping', () => {
       ...Array.from({ length: 2 }, () => cancellation({ reason: 'no time' })),
     ];
     const insight = topCancellationReason(baseInput({ cancellations }));
-    expect(insight?.title).toContain('(5 cancellations)');
+    expect(insight?.title).toContain('(5 of 5)');
     expect(insight?.id).toBe('top-cancellation-reason-no-time');
   });
 });
@@ -123,23 +111,26 @@ describe('lowShowRate', () => {
     ...Array.from({ length: missed }, () => intro({ attended: 'No', date: '2026-07-01' })),
   ];
 
-  it('returns null below 10 decided bookings', () => {
-    expect(lowShowRate(baseInput({ intros: booked(1, 8) }))).toBeNull();
+  it('returns null below 20 decided bookings', () => {
+    expect(lowShowRate(baseInput({ intros: booked(5, 14) }))).toBeNull();
   });
 
   it('returns null at or above 60%', () => {
-    expect(lowShowRate(baseInput({ intros: booked(6, 4) }))).toBeNull();
+    expect(lowShowRate(baseInput({ intros: booked(12, 8) }))).toBeNull();
   });
 
-  it('fires below 60%, leaving out cancelled and future bookings', () => {
+  it('fires below 60%, leaving out cancelled and future bookings and naming unmarked ones', () => {
     const intros = [
-      ...booked(5, 5),
+      ...booked(10, 10),
+      intro({ date: '2026-07-01' }),
+      intro({ date: '2026-07-02' }),
       intro({ attended: 'Yes', date: '2026-07-01', status: 'Cancelled' }),
       intro({ attended: 'Yes', date: '2026-08-30' }),
     ];
     const insight = lowShowRate(baseInput({ intros }));
     expect(insight?.id).toBe('low-show-rate');
-    expect(insight?.message).toContain('5 of 10');
+    expect(insight?.message).toContain('10 of 20');
+    expect(insight?.message).toContain('2 more past bookings have no attendance marked');
   });
 });
 
@@ -161,6 +152,18 @@ describe('earlyCancellations', () => {
     expect(
       run([pair('Member One', 400, 5), pair('Member Two', 500, 5), pair('Member Three', 200, 150)])
     ).toBeNull();
+  });
+
+  it('leaves out membership upgrades', () => {
+    const upgrades = [
+      pair('Member One', 40, 5),
+      pair('Member Two', 50, 5),
+      pair('Member Three', 60, 5),
+    ];
+    for (const p of upgrades) {
+      p.c.reason = 'Membership Upgrade';
+    }
+    expect(run(upgrades)).toBeNull();
   });
 
   it('fires and lists members who left within 90 days of joining', () => {
