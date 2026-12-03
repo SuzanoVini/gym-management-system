@@ -17,7 +17,7 @@ interface SignupImportOptions {
 async function syncSignupIntros(records: SignupCsvRecord[]) {
   for (const record of records) {
     if (record.name) {
-      await markMostRecentIntroAsSignedUp(record.name).catch(() => {
+      await markMostRecentIntroAsSignedUp(record.name, record.membership_date).catch(() => {
         // Sync failure does not block import
       });
     }
