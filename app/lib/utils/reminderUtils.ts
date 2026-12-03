@@ -55,6 +55,23 @@ export function dateInputToUTCTimestamp(dateString: string): string {
   return new Date(Date.UTC(year, month - 1, day, -offsetHours, 0, 0, 0)).toISOString();
 }
 
+// The gym's calendar day for a YYYY-MM-DD string or a timestamp, as UTC midnight of that day, so
+// business-day math and comparisons stay whole days. A plain UTC date runs a day ahead from 5 PM.
+export function gymDayUTC(value: Date | string): Date {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T00:00:00Z`);
+  }
+  const { year, month, day } = getVancouverDate(new Date(value));
+  return new Date(Date.UTC(year, month, day));
+}
+
+// Milliseconds until the next midnight in gym time
+export function msUntilGymMidnight(now = new Date()): number {
+  const tomorrow = gymDayUTC(now);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  return Date.parse(dateInputToUTCTimestamp(tomorrow.toISOString().slice(0, 10))) - now.getTime();
+}
+
 // Convert a stored UTC timestamp back to a YYYY-MM-DD string in Vancouver time
 export function utcTimestampToDateInput(isoString: string): string {
   const { year, month, day } = getVancouverDate(new Date(isoString));

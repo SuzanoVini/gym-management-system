@@ -55,6 +55,7 @@ export default function HoldsFilters({
             { value: 'active', label: 'Active' },
             { value: 'upcoming', label: 'Upcoming' },
             { value: 'ended', label: 'Ended' },
+            { value: 'cancelled', label: 'Cancelled' },
           ],
           allLabel: 'All Status',
         },

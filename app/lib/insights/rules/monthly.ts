@@ -1,3 +1,4 @@
+import { isCancelledHold } from '@/lib/utils/holds';
 import { cancellationDate, parseRecordDate, signupDate } from '@/lib/utils/recordDate';
 import type { InsightRule } from '../rules';
 
@@ -31,6 +32,9 @@ function countRecordsByMonth<T>(
 export const holdExpiryWatchlist: InsightRule = ({ holds, now }) => {
   const sevenDaysOut = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const expiringSoon = holds.filter((hold) => {
+    if (isCancelledHold(hold)) {
+      return false;
+    }
     const end = parseRecordDate(hold.end);
     return end !== null && end >= now && end <= sevenDaysOut;
   });

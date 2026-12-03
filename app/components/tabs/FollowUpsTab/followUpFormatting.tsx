@@ -41,7 +41,7 @@ export function dueBadge(row: FollowUpRow): React.ReactNode {
     }
     return (
       <span className="text-xs text-[var(--muted)]">
-        Due {formatDate(row.firstDueDate.toISOString())}
+        Due {formatDate(row.firstDueDate.toISOString().slice(0, 10))}
       </span>
     );
   }
@@ -60,7 +60,7 @@ export function due2Badge(row: FollowUpRow): React.ReactNode {
   }
   return (
     <span className="text-xs text-[var(--muted)]">
-      Due {row.secondDueDate ? formatDate(row.secondDueDate.toISOString()) : '—'}
+      Due {row.secondDueDate ? formatDate(row.secondDueDate.toISOString().slice(0, 10)) : '—'}
     </span>
   );
 }

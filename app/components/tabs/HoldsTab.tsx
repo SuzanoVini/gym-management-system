@@ -9,6 +9,7 @@ import { useHolds } from '@/hooks/useHolds';
 import { exportToCSV } from '@/lib/supabase/utils';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useUIStore } from '@/store/useUIStore';
+import { getHoldStatus } from './HoldsTab/hold-data';
 import { useHoldsActions } from './HoldsTab/useHoldsActions';
 import { useHoldsFilters } from './HoldsTab/useHoldsFilters';
 import { useHoldsImport } from './HoldsTab/useHoldsImport';
@@ -46,6 +47,8 @@ export default function HoldsTab() {
       'End Date': hold.end,
       Reason: hold.reason,
       Fee: hold.fee,
+      // Read-only column: the CSV import ignores it, and keeps end = start for a cancelled hold
+      Status: getHoldStatus(hold.start, hold.end),
     }));
     exportToCSV(exportData, 'holds');
     alert('Holds exported successfully!');
@@ -80,7 +83,10 @@ export default function HoldsTab() {
         onExport={exportHolds}
         onAddHold={() => openModal('addHold')}
       />
-      <HoldsSummary total={holdsList.filteredHolds.length} {...holdsList.statusCounts} />
+      <HoldsSummary
+        total={holdsList.filteredHolds.length - holdsList.statusCounts.cancelled}
+        {...holdsList.statusCounts}
+      />
       <HoldsFilters
         filters={filters}
         holdReasons={holdReasons}

@@ -18,6 +18,8 @@ describe('hold table data', () => {
     expect(getHoldStatus('2026-06-16')).toBe('upcoming');
     expect(getHoldStatus('2026-06-01', '2026-06-14')).toBe('ended');
     expect(getHoldStatus('2026-06-01', '2026-06-16')).toBe('active');
+    expect(getHoldStatus('2026-06-20', '2026-06-20')).toBe('cancelled'); // cancelled before it began
+    expect(getHoldStatus('2026-06-01', '2026-06-01')).toBe('cancelled');
   });
 
   it('applies month, reason, status, year, and search filters together', () => {
