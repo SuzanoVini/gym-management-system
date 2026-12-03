@@ -57,6 +57,7 @@ export default function SignupsTab() {
   });
   const columns = createSignupColumns({
     intros: tab.intros,
+    cancellations: tab.cancellations,
     onViewNote: setViewingNote,
     onEdit: (signup: Signup) => {
       selection.setSelectedSignup(signup);

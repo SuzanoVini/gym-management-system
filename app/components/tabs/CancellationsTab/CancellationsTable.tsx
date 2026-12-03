@@ -4,13 +4,15 @@ import OverflowMenu from '@/components/ui/OverflowMenu';
 import PaginationBar from '@/components/ui/PaginationBar';
 import Table from '@/components/ui/Table';
 import Tooltip from '@/components/ui/Tooltip';
+import { stintIntro, stintSignup } from '@/lib/members/stint';
 import { formatDate } from '@/lib/supabase/utils';
-import type { Cancellation, Intro, Member } from '@/types';
+import type { Cancellation, Intro, Member, Signup } from '@/types';
 
 interface Props {
   cancellations: Cancellation[];
   members: Member[];
   intros: Intro[];
+  signups: Signup[];
   loading: boolean;
   selectedIds: Set<string>;
   currentPage: number;
@@ -77,17 +79,39 @@ function CancellationBadges({
   );
 }
 
+// Start of the stint this cancellation ended. The roster's join_date is the member's
+// current stint, so for a rejoiner it only counts when it predates this cancellation.
+function stintStart(
+  cancellation: Cancellation,
+  signups: Signup[],
+  member: Member | undefined
+): string | undefined {
+  const cancelledOn = cancellation.date;
+  const fromSignup = stintSignup(signups, cancellation.name, cancelledOn)?.membership_date;
+  if (fromSignup) {
+    return fromSignup;
+  }
+  return member?.join_date && cancelledOn && member.join_date <= cancelledOn
+    ? member.join_date
+    : undefined;
+}
+
 function CancellationName({
   cancellation,
+  cancellations,
   members,
   intros,
-}: Pick<Props, 'members' | 'intros'> & { cancellation: Cancellation }) {
+  signups,
+}: Pick<Props, 'cancellations' | 'members' | 'intros' | 'signups'> & {
+  cancellation: Cancellation;
+}) {
   const full = cancellation.name || '';
   const display = abbreviatedName(full);
   const member = members.find((m) => m.name.toLowerCase().trim() === full.toLowerCase().trim());
-  const intro = intros.find((i) => i.name.toLowerCase().trim() === full.toLowerCase().trim());
+  const joinDate = stintStart(cancellation, signups, member);
+  const intro = stintIntro(intros, cancellations, full, joinDate ?? cancellation.date);
   const durationMonths =
-    member?.join_date && cancellation.date ? monthsBetween(member.join_date, cancellation.date) : 0;
+    joinDate && cancellation.date ? monthsBetween(joinDate, cancellation.date) : 0;
   const introLabel = getIntroLabel(intro?.date);
   const name =
     display !== full ? (
@@ -153,7 +177,13 @@ export default function CancellationsTable(props: Props) {
       key: 'name' as keyof Cancellation,
       label: 'Name',
       render: (_value: unknown, item: Cancellation) => (
-        <CancellationName cancellation={item} members={props.members} intros={props.intros} />
+        <CancellationName
+          cancellation={item}
+          cancellations={props.cancellations}
+          members={props.members}
+          intros={props.intros}
+          signups={props.signups}
+        />
       ),
     },
     {

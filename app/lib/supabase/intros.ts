@@ -1,6 +1,7 @@
 // app/lib/supabase/intros.ts
 
 import type { PostgrestResponse, PostgrestSingleResponse } from '@supabase/supabase-js';
+import { escapeIlike } from '@/lib/utils/normalizePersonKey';
 import type {
   ClassHistory,
   ClassHistoryFormData,
@@ -303,12 +304,33 @@ export const clearFollowUp2 = async (id: string): Promise<void> => {
   }
 };
 
-export const markMostRecentIntroAsSignedUp = async (name: string): Promise<void> => {
-  const { data: intro } = await supabase
+// With a signup date, only that stint's intros count (on or before it, after any earlier
+// cancellation), so a rejoiner's old intro isn't credited again for the new signup.
+export const markMostRecentIntroAsSignedUp = async (
+  name: string,
+  signupDate?: string | null
+): Promise<void> => {
+  const key = name.toLowerCase().trim();
+  let query = supabase
     .from('intros')
     .select('id, signed_up')
     .eq('is_spam', false)
-    .ilike('name', name.toLowerCase().trim())
+    .ilike('name', escapeIlike(key));
+  if (signupDate) {
+    const { data: priorCancellation } = await supabase
+      .from('cancellations')
+      .select('date')
+      .eq('name_normalized', key)
+      .lt('date', signupDate)
+      .order('date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    query = query.lte('date', signupDate);
+    if (priorCancellation?.date) {
+      query = query.gt('date', priorCancellation.date);
+    }
+  }
+  const { data: intro } = await query
     .order('date', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(1)

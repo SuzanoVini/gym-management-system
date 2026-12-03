@@ -1,3 +1,4 @@
+import { useCancellations } from '@/hooks/useCancellations';
 import { useIntros } from '@/hooks/useIntros';
 import { useSignups } from '@/hooks/useSignups';
 import { type TabFilters, useFilterStore } from '@/store/useFilterStore';
@@ -8,6 +9,7 @@ import { useSignupListModel } from './useSignupListModel';
 export function useSignupTabData(sortOrder: 'newest' | 'oldest') {
   const signupState = useSignups();
   const { intros } = useIntros();
+  const { cancellations } = useCancellations();
   const ui = useUIStore();
   const filters = useFilterStore((state) => state.filtersByTab.signups);
   const setFiltersForTab = useFilterStore((state) => state.setFilters);
@@ -22,6 +24,7 @@ export function useSignupTabData(sortOrder: 'newest' | 'oldest') {
   return {
     ...signupState,
     intros,
+    cancellations,
     modals: ui.modals,
     openModal: ui.openModal,
     closeModal: ui.closeModal,

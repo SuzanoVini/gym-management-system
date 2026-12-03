@@ -1,8 +1,9 @@
 import { Edit2, FileText, Trash2 } from 'lucide-react';
 import OverflowMenu from '@/components/ui/OverflowMenu';
 import Tooltip from '@/components/ui/Tooltip';
+import { stintIntro } from '@/lib/members/stint';
 import { formatDate } from '@/lib/supabase/utils';
-import type { Signup } from '@/types';
+import type { Cancellation, Intro, Signup } from '@/types';
 
 function daysBetween(from: string, to: string): number {
   return Math.round((new Date(to).getTime() - new Date(from).getTime()) / (1000 * 60 * 60 * 24));
@@ -31,7 +32,8 @@ function SignupConversionBadge({ days }: { days: number | null }) {
 }
 
 interface SignupColumnOptions {
-  intros: { name: string; date?: string | null }[];
+  intros: Intro[];
+  cancellations: Cancellation[];
   onViewNote: (note: string) => void;
   onEdit: (signup: Signup) => void;
   onDelete: (signup: Signup) => void;
@@ -41,18 +43,18 @@ function SignupNameCell({
   value,
   signup,
   intros,
+  cancellations,
 }: {
   value: unknown;
   signup: Signup;
-  intros: SignupColumnOptions['intros'];
+  intros: Intro[];
+  cancellations: Cancellation[];
 }) {
   const full = (value as string) || '';
   const parts = full.trim().split(' ');
   const display =
     parts.length > 1 && full.length > 14 ? `${parts[0]} ${parts.at(-1)?.[0] ?? ''}.` : full;
-  const intro = intros.find(
-    (i) => i.name.toLowerCase().trim() === signup.name.toLowerCase().trim()
-  );
+  const intro = stintIntro(intros, cancellations, signup.name, signup.membership_date);
   const conversionDays =
     intro?.date && signup.membership_date ? daysBetween(intro.date, signup.membership_date) : null;
 
@@ -64,7 +66,13 @@ function SignupNameCell({
   );
 }
 
-export function createSignupColumns({ intros, onViewNote, onEdit, onDelete }: SignupColumnOptions) {
+export function createSignupColumns({
+  intros,
+  cancellations,
+  onViewNote,
+  onEdit,
+  onDelete,
+}: SignupColumnOptions) {
   return [
     {
       key: 'month' as keyof Signup,
@@ -77,7 +85,12 @@ export function createSignupColumns({ intros, onViewNote, onEdit, onDelete }: Si
       key: 'name' as keyof Signup,
       label: 'Name',
       render: (value: unknown, signup: Signup) => (
-        <SignupNameCell value={value} signup={signup} intros={intros} />
+        <SignupNameCell
+          value={value}
+          signup={signup}
+          intros={intros}
+          cancellations={cancellations}
+        />
       ),
     },
     {

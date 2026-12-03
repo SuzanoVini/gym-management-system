@@ -5,6 +5,7 @@ import Modal from '@/components/ui/Modal';
 import { useCancellations } from '@/hooks/useCancellations';
 import { useIntros } from '@/hooks/useIntros';
 import { useMembers } from '@/hooks/useMembers';
+import { useSignups } from '@/hooks/useSignups';
 import { exportToCSV } from '@/lib/supabase/utils';
 import { useFilterStore } from '@/store/useFilterStore';
 import { useSelectionStore } from '@/store/useSelectionStore';
@@ -57,6 +58,7 @@ export default function CancellationsTab() {
   } = useCancellations();
   const { members } = useMembers();
   const { intros } = useIntros();
+  const { signups } = useSignups();
   const { modals, openModal, closeModal } = useUIStore();
   const filterState = useFilterStore();
   const filters = filterState.filtersByTab.cancellations;
@@ -135,6 +137,7 @@ export default function CancellationsTab() {
         cancellations={cancellations}
         members={members}
         intros={intros}
+        signups={signups}
         loading={loading}
         selectedIds={selectedIds}
         currentPage={currentPage}

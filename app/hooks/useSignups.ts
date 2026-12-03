@@ -84,7 +84,10 @@ export const useSignups = () => {
           ? yearFromDate(validation.data.membership_date)
           : undefined;
         await createSignup({ ...validation.data, ...(year !== undefined ? { year } : {}) });
-        await markMostRecentIntroAsSignedUp(validation.data.name).catch(() => {
+        await markMostRecentIntroAsSignedUp(
+          validation.data.name,
+          validation.data.membership_date
+        ).catch(() => {
           // Silently ignore sync errors
         });
         await loadSignups();
@@ -102,7 +105,10 @@ export const useSignups = () => {
       try {
         await updateSignup(id, updates);
         if (updates.name) {
-          await markMostRecentIntroAsSignedUp(updates.name as Signup['name']).catch(() => {
+          await markMostRecentIntroAsSignedUp(
+            updates.name as Signup['name'],
+            updates.membership_date as string | undefined
+          ).catch(() => {
             // Silently ignore sync errors
           });
         }
