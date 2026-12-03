@@ -41,12 +41,17 @@ function InsightsLoading() {
   );
 }
 
-function InsightsEmptyState() {
+// "Nothing to show" is not "all good" when cards were hidden, so say which it is.
+function InsightsEmptyState({ hiddenCount }: { hiddenCount: number }) {
   return (
     <div className="bg-white rounded-[var(--radius-card)] border border-[var(--border)] p-12 text-center">
       <CheckCircle className="w-16 h-16 text-green-600 mx-auto mb-4" />
-      <h3 className="text-xl font-bold text-gray-900 mb-2">Everything Looks Good!</h3>
-      <p className="text-gray-600">No critical issues detected. Your gym is running smoothly.</p>
+      <h3 className="text-xl font-bold text-gray-900 mb-2">No Insights to Show</h3>
+      <p className="text-gray-600">
+        {hiddenCount > 0
+          ? `Nothing new to flag. ${hiddenCount} insight${hiddenCount === 1 ? ' is' : 's are'} hidden because you marked ${hiddenCount === 1 ? 'it' : 'them'} done, snoozed or dismissed.`
+          : 'None of the checks found anything to flag for this period.'}
+      </p>
     </div>
   );
 }
@@ -165,7 +170,7 @@ export default function InsightsTab({ followUps }: InsightsTabProps) {
 
         {/* Insights */}
         {visibleInsights.length === 0 ? (
-          <InsightsEmptyState />
+          <InsightsEmptyState hiddenCount={insights.length} />
         ) : (
           <div className="space-y-4">
             {visibleInsights.map((insight: Insight) => (
