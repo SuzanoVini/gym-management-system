@@ -315,9 +315,11 @@ export const markMostRecentIntroAsSignedUp = async (
     .from('intros')
     .select('id, signed_up')
     .eq('is_spam', false)
+    .neq('status', 'Cancelled')
     .ilike('name', escapeIlike(key));
   if (signupDate) {
-    const { data: priorCancellation } = await supabase
+    // A failed read must not widen the window to an earlier stint's intro.
+    const { data: priorCancellation, error: cancellationError } = await supabase
       .from('cancellations')
       .select('date')
       .eq('name_normalized', key)
@@ -325,16 +327,22 @@ export const markMostRecentIntroAsSignedUp = async (
       .order('date', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (cancellationError) {
+      throw cancellationError;
+    }
     query = query.lte('date', signupDate);
     if (priorCancellation?.date) {
       query = query.gt('date', priorCancellation.date);
     }
   }
-  const { data: intro } = await query
+  const { data: intro, error: introError } = await query
     .order('date', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (introError) {
+    throw introError;
+  }
 
   if (!intro || intro.signed_up === 'Yes') {
     return;

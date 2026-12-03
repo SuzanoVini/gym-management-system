@@ -1,4 +1,9 @@
-import { deleteFollowUpNote, toggleFollowUpDone, updateFollowUpNote } from '@/lib/supabase/intros';
+import {
+  deleteFollowUpNote,
+  markMostRecentIntroAsSignedUp,
+  toggleFollowUpDone,
+  updateFollowUpNote,
+} from '@/lib/supabase/intros';
 
 jest.mock('@/lib/supabase/client', () => ({
   supabase: {
@@ -118,5 +123,47 @@ describe('deleteFollowUpNote', () => {
     };
     mockFrom.mockReturnValue(chain);
     await expect(deleteFollowUpNote('note-1')).rejects.toThrow('DB fail');
+  });
+});
+
+describe('markMostRecentIntroAsSignedUp', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  function tableChain(result: { data: unknown; error: unknown }) {
+    const chain: Record<string, jest.Mock> = {};
+    for (const m of [
+      'select',
+      'eq',
+      'neq',
+      'ilike',
+      'lt',
+      'lte',
+      'gt',
+      'order',
+      'limit',
+      'update',
+    ]) {
+      chain[m] = jest.fn().mockReturnValue(chain);
+    }
+    chain.maybeSingle = jest.fn().mockResolvedValue(result);
+    return chain;
+  }
+
+  it('skips cancelled intros', async () => {
+    const intros = tableChain({ data: null, error: null });
+    mockFrom.mockReturnValue(intros);
+    await markMostRecentIntroAsSignedUp('Jane Doe');
+    expect(intros.neq).toHaveBeenCalledWith('status', 'Cancelled');
+    expect(intros.update).not.toHaveBeenCalled();
+  });
+
+  it('throws when the cancellation lookup fails, without writing', async () => {
+    const intros = tableChain({ data: { id: 'i1', signed_up: '' }, error: null });
+    const cancellations = tableChain({ data: null, error: { message: 'read failed' } });
+    mockFrom.mockImplementation((t: string) => (t === 'cancellations' ? cancellations : intros));
+    await expect(markMostRecentIntroAsSignedUp('Jane Doe', '2026-12-01')).rejects.toEqual({
+      message: 'read failed',
+    });
+    expect(intros.update).not.toHaveBeenCalled();
   });
 });
