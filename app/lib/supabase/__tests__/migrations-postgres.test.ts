@@ -2,9 +2,8 @@
  * @jest-environment node
  *
  * Applies the full migration chain to an embedded PostgreSQL (PGlite) and
- * asserts the schema invariants the application depends on. The lifecycle
- * tables predate CLI-managed migrations, so a baseline fixture reconstructs
- * that starting state first (see fixtures/pre-cli-baseline.sql).
+ * asserts the schema invariants the application depends on. Starts from
+ * an empty database, so it also proves a fresh install can be built.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -60,9 +59,6 @@ async function applySupabaseStubs(target: PGlite): Promise<void> {
 beforeAll(async () => {
   db = new PGlite();
   await applySupabaseStubs(db);
-
-  const fixtures = join(__dirname, 'fixtures');
-  await db.exec(readFileSync(join(fixtures, 'pre-cli-baseline.sql'), 'utf8'));
 
   // Mirror the CLI: apply timestamped migrations only, in version order.
   const migrationsDir = join(process.cwd(), 'supabase', 'migrations');
