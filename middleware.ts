@@ -1,35 +1,52 @@
-import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs';
-import type { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
+import { type NextRequest, NextResponse } from 'next/server';
 
 export async function middleware(req: NextRequest) {
-  const res = NextResponse.next();
-  const supabase = createMiddlewareClient({ req, res });
+  let res = NextResponse.next({ request: req });
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
+    {
+      cookies: {
+        getAll() {
+          return req.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value } of cookiesToSet) {
+            req.cookies.set(name, value);
+          }
+          res = NextResponse.next({ request: req });
+          for (const { name, value, options } of cookiesToSet) {
+            res.cookies.set(name, value, options);
+          }
+        },
+      },
+    }
+  );
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  // Verified locally with the project's signing key; also refreshes an expired session.
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims.sub);
 
-  // Auth routes
-  const isAuthRoute =
-    req.nextUrl.pathname.startsWith('/login') || req.nextUrl.pathname.startsWith('/reset-password');
+  const { pathname } = req.nextUrl;
+  const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/reset-password');
 
-  // Protected routes - exclude auth routes
-  const protectedRoutes = ['/'];
-  const isProtectedRoute =
-    protectedRoutes.some((route) => req.nextUrl.pathname.startsWith(route)) && !isAuthRoute;
-
-  if (isProtectedRoute && !session) {
-    const redirectUrl = new URL('/login', req.url);
-    return NextResponse.redirect(redirectUrl);
+  if (!signedIn && !isAuthRoute) {
+    return redirectKeepingCookies(new URL('/login', req.url), res);
   }
-
-  if (isAuthRoute && session) {
-    const redirectUrl = new URL('/', req.url);
-    return NextResponse.redirect(redirectUrl);
+  if (signedIn && isAuthRoute) {
+    return redirectKeepingCookies(new URL('/', req.url), res);
   }
-
   return res;
+}
+
+/** A refreshed session lives in `res`'s cookies; a redirect must carry them or the next request is signed out. */
+function redirectKeepingCookies(url: URL, res: NextResponse) {
+  const redirect = NextResponse.redirect(url);
+  for (const cookie of res.cookies.getAll()) {
+    redirect.cookies.set(cookie);
+  }
+  return redirect;
 }
 
 export const config = {

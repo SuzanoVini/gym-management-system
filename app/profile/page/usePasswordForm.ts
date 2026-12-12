@@ -1,12 +1,12 @@
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import type { User } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { errorHandler } from '@/lib/errorHandler';
+import { createClient } from '@/lib/supabase/client';
 import { getPasswordStrength, validatePasswordFields } from './passwordValidation';
 import type { FieldErrors, PasswordFormData, PasswordStrength } from './types';
 
 export function usePasswordForm(user: User | null) {
-  const supabase = createClientComponentClient();
+  const supabase = createClient();
   const [passwordData, setPasswordData] = useState<PasswordFormData>({
     currentPassword: '',
     newPassword: '',

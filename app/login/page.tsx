@@ -1,9 +1,9 @@
 'use client';
 
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import BrandLogo from '@/components/ui/BrandLogo';
+import { authClient } from '@/lib/auth/client';
 import { brand } from '@/lib/brand';
 
 function LoginHeader({ isResetMode }: { isResetMode: boolean }) {
@@ -47,7 +47,6 @@ export default function Login() {
   const [success, setSuccess] = useState('');
   const [isResetMode, setIsResetMode] = useState(false);
   const router = useRouter();
-  const supabase = createClientComponentClient();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +54,7 @@ export default function Login() {
     setError('');
     setSuccess('');
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error } = await authClient.signInWithPassword({
       email,
       password,
     });
@@ -75,7 +74,7 @@ export default function Login() {
     setError('');
     setSuccess('');
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await authClient.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
 

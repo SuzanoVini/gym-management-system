@@ -1,8 +1,8 @@
 'use client';
 
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { authClient } from '@/lib/auth/client';
 
 function ResetSuccess() {
   return (
@@ -45,20 +45,19 @@ export default function ResetPassword() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const router = useRouter();
-  const supabase = createClientComponentClient();
 
   useEffect(() => {
     // Check if we have a valid session (from the reset link)
     const checkSession = async () => {
       const {
         data: { session },
-      } = await supabase.auth.getSession();
+      } = await authClient.getSession();
       if (!session) {
         setError('Invalid or expired reset link. Please request a new password reset.');
       }
     };
     void checkSession();
-  }, [supabase.auth]);
+  }, []);
 
   const handlePasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,7 +76,7 @@ export default function ResetPassword() {
       return;
     }
 
-    const { error } = await supabase.auth.updateUser({
+    const { error } = await authClient.updateUser({
       password: password,
     });
 

@@ -14,8 +14,8 @@ jest.mock('next/navigation', () => ({
 }));
 
 // Mock Supabase
-jest.mock('@supabase/auth-helpers-nextjs', () => ({
-  createClientComponentClient: () => ({
+jest.mock('@supabase/ssr', () => ({
+  createBrowserClient: () => ({
     auth: {
       signInWithPassword: jest.fn(),
       signOut: jest.fn(),
@@ -41,9 +41,9 @@ jest.mock('@supabase/auth-helpers-nextjs', () => ({
       }),
     },
   }),
-  createMiddlewareClient: () => ({
+  createServerClient: () => ({
     auth: {
-      getSession: jest.fn(),
+      getClaims: jest.fn(),
     },
   }),
 }));

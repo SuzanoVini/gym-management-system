@@ -1,6 +1,4 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cookies } from 'next/headers';
 import { type NextRequest, NextResponse } from 'next/server';
 import Papa from 'papaparse';
 import {
@@ -9,6 +7,7 @@ import {
   type ZpMemberCsvRow,
 } from '@/lib/services/member-import-parser';
 import { markStaleMembers, upsertMembers } from '@/lib/supabase/members';
+import { createServerSupabase } from '@/lib/supabase/server';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
@@ -92,9 +91,7 @@ async function importMemberRows(
 }
 
 export async function POST(req: NextRequest) {
-  // auth-helpers 0.10 declares its return with pre-2.5x SupabaseClient generics, which
-  // mis-map against the installed supabase-js; the runtime object is a plain SupabaseClient.
-  const supabase = createRouteHandlerClient({ cookies }) as unknown as SupabaseClient;
+  const supabase = await createServerSupabase();
   const {
     data: { user },
     error: authError,

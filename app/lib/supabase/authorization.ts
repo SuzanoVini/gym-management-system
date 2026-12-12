@@ -1,15 +1,13 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import type { User } from '@supabase/supabase-js';
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from './admin';
+import { createServerSupabase } from './server';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 type OwnerAuthorizationResult =
   | {
       ok: true;
-      user: User;
+      userId: string;
       admin: AdminClient;
     }
   | {
@@ -18,13 +16,12 @@ type OwnerAuthorizationResult =
     };
 
 export async function requireOwner(): Promise<OwnerAuthorizationResult> {
-  const supabase = createRouteHandlerClient({ cookies });
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const supabase = await createServerSupabase();
+  // Checked locally against the project's signing key, with no call to the auth server.
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
 
-  if (authError || !user) {
+  if (!userId) {
     return {
       ok: false,
       response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
@@ -35,7 +32,7 @@ export async function requireOwner(): Promise<OwnerAuthorizationResult> {
   const { data: profile, error: profileError } = await admin
     .from('user_profiles')
     .select('role')
-    .eq('id', user.id)
+    .eq('id', userId)
     .single();
 
   if (profileError || profile?.role !== 'owner') {
@@ -45,5 +42,5 @@ export async function requireOwner(): Promise<OwnerAuthorizationResult> {
     };
   }
 
-  return { ok: true, user, admin };
+  return { ok: true, userId, admin };
 }

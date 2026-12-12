@@ -30,8 +30,9 @@ const mockSupabaseClient = {
 };
 
 // Mock the Supabase module
-jest.mock('@supabase/auth-helpers-nextjs', () => ({
-  createClientComponentClient: () => mockSupabaseClient,
+jest.mock('@/lib/supabase/client', () => ({
+  createClient: () => mockSupabaseClient,
+  supabase: {},
 }));
 
 describe('ProfilePage', () => {

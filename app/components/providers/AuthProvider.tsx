@@ -1,9 +1,9 @@
 'use client';
 
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import type { User } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { authClient, fetchUserRole } from '@/lib/auth/client';
 import { isSessionExpired } from '@/lib/auth/session';
 import { reportConsoleError } from '@/lib/logger';
 
@@ -24,16 +24,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const supabase = createClientComponentClient();
 
   const fetchRole = async (userId: string) => {
     try {
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('role')
-        .eq('id', userId)
-        .single();
-      setIsOwner(data?.role === 'owner');
+      setIsOwner((await fetchUserRole(userId)) === 'owner');
     } catch {
       setIsOwner(false);
     }
@@ -46,9 +40,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const signOutIfExpired = async (): Promise<boolean> => {
       const {
         data: { session },
-      } = await supabase.auth.getSession();
+      } = await authClient.getSession();
       if (session && isSessionExpired(session.user?.last_sign_in_at)) {
-        await supabase.auth.signOut();
+        await authClient.signOut();
         return true;
       }
       return false;
@@ -63,7 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const {
           data: { session },
-        } = await supabase.auth.getSession();
+        } = await authClient.getSession();
         const sessionUser = session?.user ?? null;
         setUser(sessionUser);
         if (sessionUser) {
@@ -86,7 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = authClient.onAuthStateChange((_event, session) => {
       const sessionUser = session?.user ?? null;
       setUser(sessionUser);
       if (sessionUser) {
@@ -100,10 +94,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearInterval(expiryTimer);
       subscription.unsubscribe();
     };
-  }, [supabase.auth]);
+  }, []);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    await authClient.signOut();
     router.push('/login');
   };
 
