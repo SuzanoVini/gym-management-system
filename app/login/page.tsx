@@ -39,6 +39,33 @@ function StatusMessages({ error, success }: { error: string; success: string }) 
   );
 }
 
+// Set only on the public demo site, whose data is all made up.
+const demoEmail = process.env.NEXT_PUBLIC_DEMO_EMAIL;
+const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
+
+/** One click into the public demo; renders nothing anywhere else. */
+function DemoSignIn({
+  disabled,
+  onSignIn,
+}: {
+  disabled: boolean;
+  onSignIn: (email: string, password: string) => void;
+}) {
+  if (!demoEmail || !demoPassword) {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onSignIn(demoEmail, demoPassword)}
+      className="btn btn-secondary w-full text-base cursor-pointer"
+    >
+      Explore the demo
+    </button>
+  );
+}
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,13 +77,17 @@ export default function Login() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    await signIn(email, password);
+  };
+
+  const signIn = async (withEmail: string, withPassword: string) => {
     setLoading(true);
     setError('');
     setSuccess('');
 
     const { error } = await authClient.signInWithPassword({
-      email,
-      password,
+      email: withEmail,
+      password: withPassword,
     });
 
     if (error) {
@@ -166,6 +197,10 @@ export default function Login() {
                     : 'Sign in'}
               </button>
             </div>
+
+            {!isResetMode && (
+              <DemoSignIn disabled={loading} onSignIn={(e, p) => void signIn(e, p)} />
+            )}
 
             {isResetMode && (
               <div className="text-center">
