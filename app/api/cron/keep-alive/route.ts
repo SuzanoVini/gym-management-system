@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyCronRequest } from '@/lib/cron';
+import { isDemoSite, resetDemo } from '@/lib/demo';
 import { reportConsoleError } from '@/lib/logger';
 import { pingDatabase } from '@/lib/supabase/maintenance';
 
@@ -19,6 +20,15 @@ export async function GET(request: Request) {
         { error: 'Database query failed', details: error.message },
         { status: 500 }
       );
+    }
+
+    // The public demo starts each day fresh.
+    if (isDemoSite()) {
+      const resetError = await resetDemo();
+      if (resetError) {
+        reportConsoleError('Demo reset error:', resetError);
+        return NextResponse.json({ error: 'Demo reset failed' }, { status: 500 });
+      }
     }
 
     return NextResponse.json({
