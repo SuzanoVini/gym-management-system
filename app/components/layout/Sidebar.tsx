@@ -15,6 +15,7 @@ import {
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useSidebarStore } from '@/store/useSidebarStore';
+import { EXTRA_NAV_LINKS } from './extraNav';
 import ProfileSection from './ProfileSection';
 
 const tabs = [
@@ -120,7 +121,9 @@ export default function Sidebar({ activeTab, setActiveTab, followUpBadgeCount = 
   const { isOwner } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const visibleTabs = isOwner ? tabs : tabs.filter((t) => !OWNER_ONLY_TABS.has(t.id));
+  const visibleTabs = isOwner
+    ? [...tabs, ...EXTRA_NAV_LINKS]
+    : tabs.filter((t) => !OWNER_ONLY_TABS.has(t.id));
 
   const handleTabClick = (tabId: string, route?: string) => {
     if (route && tabId !== 'payroll') {

@@ -11,8 +11,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
       return authorization.response;
     }
 
-    const { admin, user } = authorization;
-    if (user.id === id) {
+    const { admin, userId } = authorization;
+    if (userId === id) {
       return NextResponse.json(
         { error: 'Cannot delete your own account from here' },
         { status: 400 }
@@ -52,12 +52,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
 type Authorized = Extract<Awaited<ReturnType<typeof requireOwner>>, { ok: true }>;
 
-async function changeRole({ admin, user }: Authorized, id: string, role: unknown) {
+async function changeRole({ admin, userId }: Authorized, id: string, role: unknown) {
   if (!isUserRole(role)) {
     return NextResponse.json({ error: 'role must be owner or staff' }, { status: 400 });
   }
   // Blocking self-changes also guarantees at least one owner always remains.
-  if (user.id === id) {
+  if (userId === id) {
     return NextResponse.json({ error: 'You cannot change your own role' }, { status: 400 });
   }
   const { error } = await admin.from('user_profiles').update({ role }).eq('id', id);

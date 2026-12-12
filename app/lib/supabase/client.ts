@@ -1,10 +1,13 @@
-// app/lib/supabase/client.ts
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+import { createBrowserClient } from '@supabase/ssr';
 
-// The deprecated auth-helpers wrapper cannot carry a schema generic with the
-// current supabase-js: with the generated Database type it collapses every
-// table to `never` (with the previous hand-written type it silently degraded
-// to `any`, which is what the app has always effectively run with). The
-// untyped client preserves that behavior explicitly. Typed queries return
-// when the client migrates to @supabase/ssr.
-export const supabase = createClientComponentClient();
+// One browser client for the whole app; @supabase/ssr keeps the session in cookies so the
+// server (middleware, API routes) sees the same sign-in. Untyped on purpose: typed queries
+// would need every call site checked against the generated schema first.
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
+  );
+}
+
+export const supabase = createClient();

@@ -1,12 +1,11 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { reportConsoleError } from '@/lib/logger';
 import { deleteAuthUser } from '@/lib/supabase/maintenance';
+import { createServerSupabase } from '@/lib/supabase/server';
 
 export async function DELETE() {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const supabase = await createServerSupabase();
 
     const {
       data: { user },

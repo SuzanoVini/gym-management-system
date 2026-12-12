@@ -1,7 +1,7 @@
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import type { User } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorHandler } from '@/lib/errorHandler';
+import { createClient } from '@/lib/supabase/client';
 import { profileSchema } from '@/lib/validations';
 import type { FieldErrors, ProfileFormData } from './types';
 
@@ -18,7 +18,7 @@ function issuesToFieldErrors(issues: { path: PropertyKey[]; message: string }[])
 }
 
 export function useProfileForm(user: User | null) {
-  const supabase = createClientComponentClient();
+  const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [profileData, setProfileData] = useState<ProfileFormData>({
     full_name: '',
