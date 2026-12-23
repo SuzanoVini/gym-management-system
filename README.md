@@ -62,9 +62,15 @@ The online booking form attracts junk. Each imported booking is scored for spam 
 
 ### Members and their journey
 
-The roster syncs from the billing system's CSV export. A member's status (Active, On Hold, Alumni) isn't copied from that export. It's derived from the gym's own records, comparing the latest sign-up with the latest cancellation and any active hold. The journey view puts every touchpoint for one person on a single timeline.
+The billing system sends an update whenever a person changes, so new members, contact details and people who leave show up by themselves; its CSV export adds membership plans. A member's status (Active, On Hold, Alumni) isn't copied from that export. It's derived from the gym's own records, comparing the latest sign-up with the latest cancellation and any active hold. The journey view puts every touchpoint for one person on a single timeline.
 
 ![A member's journey from intro to sign-up to cancellation](docs/media/members-journey.png)
+
+### Cancellations that keep up
+
+A cancellation arrives by email with a name and a date, and nothing arrives when one is undone. The app watches what happens next: someone still a member who trains after their last day is counted as staying, and the exit stands again if the billing system drops them later. An alert walks staff through the ones missing details, such as whether the person left or only changed plan.
+
+![Filling in what happened behind a cancellation](docs/media/cancellation-details.png)
 
 ### Payroll
 
