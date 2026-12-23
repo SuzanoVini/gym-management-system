@@ -211,7 +211,7 @@ function useMemberFilters(derivedMembers: DisplayMember[]) {
 export default function MembersTab() {
   const { members, lastSyncAt, loading, error, refresh } = useMembers();
   const { signups } = useSignups();
-  const { cancellations } = useCancellations();
+  const { exits: cancellations } = useCancellations();
   const { holds } = useHolds();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -279,8 +279,8 @@ export default function MembersTab() {
 
   const netGrowth = stats.signupsThisMonth - stats.cancellationsThisMonth;
   const lastSyncLabel = lastSyncAt
-    ? `${format(new Date(lastSyncAt), 'MMM d, yyyy')} - ${members.length} members`
-    : 'Never synced';
+    ? `${members.length} members, kept current by Zen Planner. Plans last uploaded ${format(new Date(lastSyncAt), 'MMM d, yyyy')}`
+    : `${members.length} members. Upload the roster once to add their plans`;
 
   return (
     <div className="space-y-6">
@@ -288,7 +288,7 @@ export default function MembersTab() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="page-title">Members</h1>
-            <p className="page-subtitle">Last synced: {lastSyncLabel}</p>
+            <p className="page-subtitle">{lastSyncLabel}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {uploadResult && <span className="text-xs text-gray-600">{uploadResult}</span>}

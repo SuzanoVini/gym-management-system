@@ -7,6 +7,7 @@ import Tooltip from '@/components/ui/Tooltip';
 import { stintIntro, stintSignup } from '@/lib/members/stint';
 import { formatDate } from '@/lib/supabase/utils';
 import type { Cancellation, Intro, Member, Signup } from '@/types';
+import { CANCELLATION_KINDS } from '../forms/CancellationForm';
 
 interface Props {
   cancellations: Cancellation[];
@@ -125,6 +126,9 @@ function CancellationName({
   return (
     <div>
       {name}
+      {cancellation.kind && cancellation.kind !== 'left' && (
+        <div className="mt-1 text-xs text-gray-500">{CANCELLATION_KINDS[cancellation.kind]}</div>
+      )}
       {cancellation.source === 'cron' && (
         <CancellationBadges durationMonths={durationMonths} introLabel={introLabel} />
       )}

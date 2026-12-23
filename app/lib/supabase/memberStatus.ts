@@ -46,6 +46,7 @@ export async function checkMemberStatus(name: string): Promise<MemberStatus> {
     supabase
       .from('cancellations')
       .select('date')
+      .eq('counts', true)
       .eq('name_normalized', normalised)
       .order('date', { ascending: false })
       .limit(1)

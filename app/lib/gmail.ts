@@ -66,6 +66,16 @@ function htmlToPlainText(html: string): string {
     .trim();
 }
 
+/** The day an email arrived, in the gym's own time zone (YYYY-MM-DD). */
+export async function getEmailReceivedOn(messageId: string): Promise<string | null> {
+  const gmail = google.gmail({ version: 'v1', auth: getOAuth2Client() });
+  const res = await gmail.users.messages.get({ userId: 'me', id: messageId, format: 'minimal' });
+  const sentAt = Number(res.data.internalDate);
+  return sentAt
+    ? new Date(sentAt).toLocaleDateString('en-CA', { timeZone: 'America/Vancouver' })
+    : null;
+}
+
 export async function getEmailTextBody(messageId: string): Promise<string> {
   const gmail = google.gmail({ version: 'v1', auth: getOAuth2Client() });
 

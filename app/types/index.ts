@@ -73,8 +73,18 @@ export interface Cancellation extends BaseRecord {
   created_by?: string;
   source?: 'manual' | 'cron';
   name_normalized?: string;
+  /** What the cancellation ended. Null until someone says. */
+  kind?: CancellationKind | null;
+  /** The day the member gave notice (the day the email arrived, unless corrected). */
+  received_on?: string | null;
+  details_done_at?: string | null;
+  undone_on?: string | null;
+  /** Generated: false for an undone cancellation, a plan change or a single program ending. */
+  counts?: boolean | null;
   [key: string]: unknown;
 }
+
+export type CancellationKind = 'left' | 'asp_ended' | 'regular_ended' | 'plan_change';
 
 /**
  * Hold record - represents a member who has put their membership on hold

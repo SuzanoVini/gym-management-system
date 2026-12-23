@@ -1,5 +1,8 @@
-import { getEmailTextBody, getZenPlannerCancellationEmails } from '@/lib/gmail';
-import { parseCancellationEmail } from '@/lib/services/cancellation-parser';
+import { getEmailReceivedOn, getEmailTextBody, getZenPlannerCancellationEmails } from '@/lib/gmail';
+import {
+  type ParsedCancellation,
+  parseCancellationEmail,
+} from '@/lib/services/cancellation-parser';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { holdChangesForCancellation } from '@/lib/utils/holds';
 
@@ -63,6 +66,7 @@ async function closeActiveHold(
     errors.push(`Hold lookup failed for ${target.name}: ${readError.message}`);
     return;
   }
+  const closed: { id: string; end: string | null }[] = [];
   for (const change of holdChangesForCancellation(openHolds ?? [], target.date)) {
     const { error: closeError } = await supabase
       .from('holds')
@@ -70,6 +74,19 @@ async function closeActiveHold(
       .eq('id', change.id);
     if (closeError) {
       errors.push(`Hold close failed for ${target.name}: ${closeError.message}`);
+    } else {
+      closed.push({ id: change.id, end: openHolds?.find((h) => h.id === change.id)?.end ?? null });
+    }
+  }
+  if (closed.length > 0) {
+    // Kept so an undone cancellation can give the hold back.
+    const { error } = await supabase
+      .from('cancellations')
+      .update({ closed_holds: closed })
+      .eq('name_normalized', target.nameKey)
+      .eq('date', target.date);
+    if (error) {
+      errors.push(`Hold history failed for ${target.name}: ${error.message}`);
     }
   }
 }
@@ -105,25 +122,30 @@ async function applyAgeGroup(
   }
 }
 
-async function importCancellationMessage(
+/**
+ * Same person, same last day: either already on file, or cancelled again after an undo.
+ * Only a later email reopens it.
+ */
+async function reopenCancellation(
   supabase: AdminClient,
-  messageId: string,
-  errors: string[],
+  parsed: ParsedCancellation,
+  receivedOn: string | null
+) {
+  const { error } = await supabase
+    .from('cancellations')
+    .update({ received_on: receivedOn, undone_on: null, undone_reason: null })
+    .eq('name_normalized', parsed.name.toLowerCase().trim())
+    .eq('date', parsed.date ?? '')
+    .or(`received_on.is.null,received_on.lt.${receivedOn ?? '0001-01-01'}`);
+  return error;
+}
+
+async function storeCancellation(
+  supabase: AdminClient,
+  parsed: ParsedCancellation,
+  receivedOn: string | null,
   counts: ImportCounts
-): Promise<void> {
-  const body = await getEmailTextBody(messageId);
-  const parsed = parseCancellationEmail(body);
-
-  if (!parsed) {
-    errors.push(`Could not parse email ${messageId}`);
-    return;
-  }
-
-  if (!parsed.date) {
-    errors.push(`No effective date in email ${messageId} for ${parsed.name}`);
-    return;
-  }
-
+) {
   const { data: inserted, error: insertError } = await supabase
     .from('cancellations')
     .upsert(
@@ -134,20 +156,50 @@ async function importCancellationMessage(
         month: parsed.month,
         year: parsed.year,
         source: 'cron',
+        received_on: receivedOn,
       },
       { onConflict: 'name_normalized,date', ignoreDuplicates: true }
     )
     .select('id');
 
   if (insertError) {
-    errors.push(`Insert failed for ${parsed.name}: ${insertError.message}`);
-    return;
+    return insertError;
   }
 
   if (inserted?.length) {
     counts.imported++;
-  } else {
-    counts.skipped++;
+    return null;
+  }
+  counts.skipped++;
+  return reopenCancellation(supabase, parsed, receivedOn);
+}
+
+async function importCancellationMessage(
+  supabase: AdminClient,
+  messageId: string,
+  errors: string[],
+  counts: ImportCounts
+): Promise<boolean> {
+  const [body, receivedOn] = await Promise.all([
+    getEmailTextBody(messageId),
+    getEmailReceivedOn(messageId),
+  ]);
+  const parsed = parseCancellationEmail(body);
+
+  if (!parsed) {
+    errors.push(`Could not parse email ${messageId}`);
+    return false;
+  }
+
+  if (!parsed.date) {
+    errors.push(`No effective date in email ${messageId} for ${parsed.name}`);
+    return false;
+  }
+
+  const storeError = await storeCancellation(supabase, parsed, receivedOn, counts);
+  if (storeError) {
+    errors.push(`Insert failed for ${parsed.name}: ${storeError.message}`);
+    return false;
   }
 
   const target: CancellationTarget = {
@@ -158,6 +210,25 @@ async function importCancellationMessage(
 
   await closeActiveHold(supabase, target, errors);
   await applyAgeGroup(supabase, target, errors);
+  return true;
+}
+
+/** Emails already read. A cancellation staff deleted or re-dated must not come back. */
+async function unreadMessageIds(
+  supabase: AdminClient,
+  messages: { id?: string | null }[]
+): Promise<string[]> {
+  const ids = messages.flatMap((message) => message.id ?? []);
+  const { data, error } = await supabase
+    .from('zenplanner_cancellation_emails')
+    .select('message_id')
+    .in('message_id', ids);
+  if (error) {
+    throw new Error(`Failed to read processed emails: ${error.message}`);
+  }
+  const read = new Set(data.map((row) => row.message_id));
+  // Gmail lists newest first; oldest first keeps a moved last day in order.
+  return ids.filter((id) => !read.has(id)).reverse();
 }
 
 async function importCancellationMessages(
@@ -167,15 +238,18 @@ async function importCancellationMessages(
 ): Promise<number> {
   const messages = await getZenPlannerCancellationEmails();
 
-  for (const message of messages) {
-    if (!message.id) {
-      continue;
-    }
-
+  for (const id of await unreadMessageIds(supabase, messages)) {
     try {
-      await importCancellationMessage(supabase, message.id, errors, counts);
+      if (await importCancellationMessage(supabase, id, errors, counts)) {
+        const { error } = await supabase
+          .from('zenplanner_cancellation_emails')
+          .upsert({ message_id: id });
+        if (error) {
+          errors.push(`Could not mark email ${id} as read: ${error.message}`);
+        }
+      }
     } catch (err) {
-      errors.push(`Error processing message ${message.id}: ${String(err)}`);
+      errors.push(`Error processing message ${id}: ${String(err)}`);
     }
   }
 

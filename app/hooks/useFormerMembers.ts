@@ -63,7 +63,7 @@ export function useFormerMembers(): Map<string, string> {
       try {
         const [signupsResult, cancellationsResult, membersResult] = await Promise.all([
           supabase.from('signups').select('name, membership_date'),
-          supabase.from('cancellations').select('name, date'),
+          supabase.from('cancellations').select('name, date').eq('counts', true),
           supabase.from('members').select('name, status, last_sync_at'),
         ]);
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorHandler } from '@/lib/errorHandler';
-import { fetchCancellations } from '@/lib/supabase/cancellations';
+import { fetchCancellations, leftTheGym } from '@/lib/supabase/cancellations';
 import { fetchHolds } from '@/lib/supabase/holds';
 import { fetchIntros } from '@/lib/supabase/intros';
 import { fetchSignups } from '@/lib/supabase/signups';
@@ -141,7 +141,7 @@ export const useAnalyticsData = (filterOptions: DateRangeFilterOptions) => {
       setAllData({
         intros: introsData,
         signups: signupsData,
-        cancellations: cancellationsData,
+        cancellations: cancellationsData.filter(leftTheGym),
         holds: holdsData,
       });
     } catch (err) {
