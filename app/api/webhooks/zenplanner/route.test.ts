@@ -9,6 +9,11 @@ jest.mock('@/lib/jobs/zenplannerWebhook', () => ({
   applyAttendanceWebhook: jest.fn().mockResolvedValue(null),
 }));
 
+jest.mock('@/lib/jobs/zenplannerPeople', () => ({
+  applyPeopleWebhook: jest.fn().mockResolvedValue(null),
+  syncZenPlannerMembers: jest.fn(),
+}));
+
 import { storeZenPlannerWebhook } from '@/lib/jobs/zenplannerWebhook';
 import { POST } from './route';
 

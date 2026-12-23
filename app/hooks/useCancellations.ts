@@ -1,11 +1,12 @@
 // hooks/useCancellations.ts
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { errorHandler } from '@/lib/errorHandler';
 import {
   createCancellation,
   deleteCancellation,
   fetchCancellations,
+  leftTheGym,
   subscribeToCancellations,
   updateCancellation,
 } from '@/lib/supabase/cancellations';
@@ -137,8 +138,12 @@ export const useCancellations = () => {
 
   useRealtimeRefresh(subscribeToCancellations, silentRefresh);
 
+  // Only the ones where the person left, for anything that counts or dates a departure.
+  const exits = useMemo(() => cancellations.filter(leftTheGym), [cancellations]);
+
   return {
     cancellations,
+    exits,
     loading,
     error,
     refresh: loadCancellations,

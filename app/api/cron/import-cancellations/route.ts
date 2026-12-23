@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { verifyCronRequest } from '@/lib/cron';
 import { createCancellationImport, type ImportCounts } from '@/lib/jobs/importCancellations';
+import { replayPeople } from '@/lib/jobs/zenplannerPeople';
 
 export async function GET(req: NextRequest) {
   const unauthorizedResponse = verifyCronRequest(req);
@@ -19,7 +20,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }
 
+  // Runs last, so a cancellation imported just now is linked and checked too.
+  let people: Awaited<ReturnType<typeof replayPeople>> | { error: string };
+  try {
+    people = await replayPeople();
+  } catch (err) {
+    people = { error: String(err) };
+  }
+
   return NextResponse.json({
+    people,
     imported: counts.imported,
     skipped: counts.skipped,
     messagesFound,

@@ -21,6 +21,7 @@ export const markMostRecentIntroAsSignedUp = async (
     const { data: priorCancellation, error: cancellationError } = await supabase
       .from('cancellations')
       .select('date')
+      .eq('counts', true)
       .eq('name_normalized', key)
       .lt('date', signupDate)
       .order('date', { ascending: false })

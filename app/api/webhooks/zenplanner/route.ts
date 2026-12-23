@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { applyPeopleWebhook, syncZenPlannerMembers } from '@/lib/jobs/zenplannerPeople';
 import {
   applyAttendanceWebhook,
   isValidWebhookKey,
@@ -9,7 +10,8 @@ import { reportConsoleError } from '@/lib/logger';
 const FEEDS = new Set(['people', 'class-sessions', 'attendance']);
 
 // The URL carries our own key (?key=). Every delivery is stored raw first; attendance
-// check-ins are then matched to intros and members.
+// check-ins are then matched to intros and members, and people keep the member list and
+// cancellations current.
 export async function POST(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   if (!isValidWebhookKey(searchParams.get('key'), process.env.ZENPLANNER_WEBHOOK_SECRET)) {
@@ -36,14 +38,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to store event' }, { status: 500 });
   }
 
-  // The raw row is safe, and the import-intros cron replays recent rows, so a matching
-  // failure here is logged rather than failing the delivery.
-  if (feed === 'attendance') {
-    try {
-      await applyAttendanceWebhook(body);
-    } catch (err) {
-      reportConsoleError('Zen Planner attendance matching failed', err);
+  // The raw row is safe, and the crons replay recent rows, so a failure here is logged
+  // rather than failing the delivery.
+  try {
+    if (feed === 'attendance' && (await applyAttendanceWebhook(body))) {
+      // A class after the last day is what undoes a cancellation.
+      await syncZenPlannerMembers();
+    } else if (feed === 'people') {
+      await applyPeopleWebhook(body);
     }
+  } catch (err) {
+    reportConsoleError(`Zen Planner ${feed} delivery could not be applied`, err);
   }
   return NextResponse.json({ ok: true });
 }

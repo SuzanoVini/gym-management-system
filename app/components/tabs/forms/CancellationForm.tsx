@@ -1,11 +1,19 @@
 'use client';
 
 import { useState } from 'react';
+import { reasonCategory } from '@/lib/insights/rules/cancellation';
 import { getMostRecentSignupDate } from '@/lib/supabase/memberStatus';
-import type { Cancellation, CancellationFormData } from '@/types';
+import type { Cancellation, CancellationFormData, CancellationKind } from '@/types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const AGE_GROUPS = ['3-6 YO', '7-9 YO', '10-15 YO', 'Adult'];
+
+export const CANCELLATION_KINDS: Record<CancellationKind, string> = {
+  left: 'Left the gym',
+  asp_ended: 'Stopped the After School Program, keeps regular classes',
+  regular_ended: 'Stopped regular classes, keeps the After School Program',
+  plan_change: 'Only changed plan, nothing stops',
+};
 
 const monthFromDate = (dateStr: string): string => {
   const parts = dateStr.split('-');
@@ -17,15 +25,10 @@ const yearFromDate = (dateStr: string): number | undefined => {
   return Number.isNaN(y) || y < 2000 ? undefined : y;
 };
 
-function toCancellationFormData(data: Cancellation | CancellationFormData): CancellationFormData {
-  const {
-    id: _id,
-    created_at: _createdAt,
-    updated_at: _updatedAt,
-    name_normalized: _nameNormalized,
-    ...writable
-  } = data;
-  return writable;
+/** Only what staff can edit. The rest may have changed while the form was open. */
+function toCancellationFormData(data: Partial<Cancellation>): CancellationFormData {
+  const { month = '', name = '', date, reason, age_group, notes, kind, received_on } = data;
+  return { month, name, date, reason, age_group, notes, kind, received_on };
 }
 
 interface SelectFieldProps {
@@ -82,8 +85,71 @@ function AgeGroupField({ value, onChange }: SelectFieldProps) {
   );
 }
 
+function WhatHappenedFields({
+  kind,
+  receivedOn,
+  onChange,
+}: {
+  kind: CancellationKind;
+  receivedOn: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+}) {
+  return (
+    <>
+      <div>
+        <label className="form-label" htmlFor="cancellation-kind">
+          What happened?
+        </label>
+        <select
+          id="cancellation-kind"
+          name="kind"
+          value={kind}
+          onChange={onChange}
+          className="form-select"
+        >
+          {Object.entries(CANCELLATION_KINDS).map(([kind, label]) => (
+            <option key={kind} value={kind}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="form-label" htmlFor="cancellation-received">
+          Notice given on
+        </label>
+        <input
+          id="cancellation-received"
+          type="date"
+          name="received_on"
+          value={receivedOn}
+          onChange={onChange}
+          className="form-input"
+        />
+      </div>
+    </>
+  );
+}
+
+function initialForm(cancellation?: Partial<Cancellation> | null): Partial<Cancellation> {
+  return {
+    month: monthFromDate(cancellation?.date ?? '') || (MONTHS[new Date().getMonth()] ?? ''),
+    name: '',
+    date: '',
+    reason: '',
+    age_group: '',
+    notes: '',
+    ...cancellation,
+    kind:
+      cancellation?.kind ??
+      (reasonCategory(cancellation?.reason) === 'Not churn' ? 'plan_change' : 'left'),
+    received_on: cancellation?.received_on ?? new Date().toLocaleDateString('en-CA'),
+  };
+}
+
 interface CancellationFormProps {
-  cancellation?: Cancellation | null;
+  /** An existing record, or the known fields of a new one. */
+  cancellation?: Partial<Cancellation> | null;
   onSubmit: (data: CancellationFormData) => void;
   onCancel: () => void;
   loading?: boolean;
@@ -97,16 +163,7 @@ export function CancellationForm({
   loading = false,
   cancellationReasons,
 }: CancellationFormProps) {
-  const [formData, setFormData] = useState(
-    cancellation || {
-      month: MONTHS[new Date().getMonth()] ?? '',
-      name: '',
-      date: '',
-      reason: '',
-      age_group: '',
-      notes: '',
-    }
-  );
+  const [formData, setFormData] = useState<Partial<Cancellation>>(() => initialForm(cancellation));
   const [dateError, setDateError] = useState<string | null>(null);
 
   const handleChange = (
@@ -119,7 +176,7 @@ export function CancellationForm({
       setFormData((prev) => ({
         ...prev,
         date: value,
-        month: monthFromDate(value) || prev.month,
+        month: monthFromDate(value) || (prev.month ?? ''),
         ...(newYear !== undefined ? { year: newYear } : {}),
       }));
       setDateError(null);
@@ -145,7 +202,12 @@ export function CancellationForm({
 
     const yearDerived = formData.date ? yearFromDate(formData.date as string) : undefined;
     const writable = toCancellationFormData(formData);
-    onSubmit({ ...writable, ...(yearDerived !== undefined ? { year: yearDerived } : {}) });
+    onSubmit({
+      ...writable,
+      received_on: writable.received_on || null,
+      details_done_at: new Date().toISOString(),
+      ...(yearDerived !== undefined ? { year: yearDerived } : {}),
+    });
   };
 
   const showMonthFallback = !formData.date;
@@ -170,9 +232,14 @@ export function CancellationForm({
           className="form-input"
         />
       </div>
+      <WhatHappenedFields
+        kind={formData.kind ?? 'left'}
+        receivedOn={formData.received_on ?? ''}
+        onChange={handleChange}
+      />
       <div>
         <label className="form-label" htmlFor="cancellation-date">
-          Date *
+          Last day *
         </label>
         <input
           id="cancellation-date"

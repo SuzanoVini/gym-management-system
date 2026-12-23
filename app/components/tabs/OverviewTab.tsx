@@ -21,6 +21,7 @@ import {
 import { isActiveHold } from '@/lib/utils/holds';
 import { useFilterStore } from '@/store/useFilterStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import CancellationAlerts from './CancellationsTab/CancellationAlerts';
 import SettingsModal from './modals/SettingsModal';
 import OverviewAcquisitionCharts from './overview/OverviewAcquisitionCharts';
 import OverviewBreakdownCharts from './overview/OverviewBreakdownCharts';
@@ -197,6 +198,7 @@ export default function OverviewTab({
         onClose={() => setSettingsOpen(false)}
         scope="overview"
       />
+      <CancellationAlerts />
       <DateRangeFilter
         idPrefix="overview"
         options={OVERVIEW_DATE_RANGE_OPTIONS}

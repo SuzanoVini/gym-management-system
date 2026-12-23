@@ -62,52 +62,74 @@ export type Database = {
           age_category: string | null;
           age_group: string | null;
           cancellation_date: string | null;
+          closed_holds: Json;
+          counts: boolean | null;
           created_at: string | null;
           created_by: string | null;
           date: string | null;
+          details_done_at: string | null;
           id: string;
+          kind: string | null;
           month: string;
           name: string;
           name_normalized: string | null;
           notes: string | null;
           reason: string | null;
+          received_on: string | null;
           source: string | null;
+          undone_on: string | null;
+          undone_reason: string | null;
           updated_at: string | null;
           year: number | null;
+          zp_person_id: string | null;
         };
         Insert: {
           age_category?: string | null;
           age_group?: string | null;
           cancellation_date?: string | null;
+          closed_holds?: Json;
           created_at?: string | null;
           created_by?: string | null;
           date?: string | null;
+          details_done_at?: string | null;
           id?: string;
+          kind?: string | null;
           month: string;
           name: string;
           name_normalized?: string | null;
           notes?: string | null;
           reason?: string | null;
+          received_on?: string | null;
           source?: string | null;
+          undone_on?: string | null;
+          undone_reason?: string | null;
           updated_at?: string | null;
           year?: number | null;
+          zp_person_id?: string | null;
         };
         Update: {
           age_category?: string | null;
           age_group?: string | null;
           cancellation_date?: string | null;
+          closed_holds?: Json;
           created_at?: string | null;
           created_by?: string | null;
           date?: string | null;
+          details_done_at?: string | null;
           id?: string;
+          kind?: string | null;
           month?: string;
           name?: string;
           name_normalized?: string | null;
           notes?: string | null;
           reason?: string | null;
+          received_on?: string | null;
           source?: string | null;
+          undone_on?: string | null;
+          undone_reason?: string | null;
           updated_at?: string | null;
           year?: number | null;
+          zp_person_id?: string | null;
         };
         Relationships: [];
       };
@@ -486,8 +508,11 @@ export type Database = {
           name: string;
           name_normalized: string | null;
           phone: string | null;
+          plan_synced_at: string | null;
           status: string | null;
           updated_at: string;
+          zp_family_id: string | null;
+          zp_person_id: string | null;
         };
         Insert: {
           birth_date?: string | null;
@@ -501,8 +526,11 @@ export type Database = {
           name: string;
           name_normalized?: string | null;
           phone?: string | null;
+          plan_synced_at?: string | null;
           status?: string | null;
           updated_at?: string;
+          zp_family_id?: string | null;
+          zp_person_id?: string | null;
         };
         Update: {
           birth_date?: string | null;
@@ -516,8 +544,11 @@ export type Database = {
           name?: string;
           name_normalized?: string | null;
           phone?: string | null;
+          plan_synced_at?: string | null;
           status?: string | null;
           updated_at?: string;
+          zp_family_id?: string | null;
+          zp_person_id?: string | null;
         };
         Relationships: [];
       };
@@ -808,6 +839,69 @@ export type Database = {
         };
         Relationships: [];
       };
+      zenplanner_cancellation_emails: {
+        Row: {
+          message_id: string;
+          processed_at: string;
+        };
+        Insert: {
+          message_id: string;
+          processed_at?: string;
+        };
+        Update: {
+          message_id?: string;
+          processed_at?: string;
+        };
+        Relationships: [];
+      };
+      zenplanner_people: {
+        Row: {
+          birth_date: string | null;
+          email: string | null;
+          family_id: string | null;
+          last_event_at: string;
+          left_at: string | null;
+          name: string;
+          name_normalized: string | null;
+          person_id: string;
+          phone: string | null;
+          returned_at: string | null;
+          status: string;
+          status_since: string;
+          student_seen_at: string | null;
+        };
+        Insert: {
+          birth_date?: string | null;
+          email?: string | null;
+          family_id?: string | null;
+          last_event_at: string;
+          left_at?: string | null;
+          name: string;
+          name_normalized?: string | null;
+          person_id: string;
+          phone?: string | null;
+          returned_at?: string | null;
+          status: string;
+          status_since: string;
+          student_seen_at?: string | null;
+        };
+        Update: {
+          birth_date?: string | null;
+          email?: string | null;
+          family_id?: string | null;
+          last_event_at?: string;
+          left_at?: string | null;
+          name?: string;
+          name_normalized?: string | null;
+          person_id?: string;
+          phone?: string | null;
+          returned_at?: string | null;
+          status?: string;
+          status_since?: string;
+          student_seen_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       department_mappings: {
@@ -855,6 +949,9 @@ export type Database = {
       };
     };
     Functions: {
+      cancellation_alerts: { Args: never; Returns: Json };
+      record_zenplanner_people: { Args: { people: Json }; Returns: number };
+      sync_zenplanner_members: { Args: never; Returns: Json };
       apply_zenplanner_checkins: {
         Args: { since: string };
         Returns: { intros_marked: number; members_updated: number };

@@ -12,6 +12,7 @@ import { useSelectionStore } from '@/store/useSelectionStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useUIStore } from '@/store/useUIStore';
 import type { Cancellation } from '@/types';
+import CancellationAlerts from './CancellationsTab/CancellationAlerts';
 import CancellationSummaryFilters from './CancellationsTab/CancellationSummaryFilters';
 import CancellationsTable from './CancellationsTab/CancellationsTable';
 import CancellationsToolbar from './CancellationsTab/CancellationsToolbar';
@@ -19,6 +20,7 @@ import { useCancellationImports } from './CancellationsTab/useCancellationImport
 import { useCancellationSelection } from './CancellationsTab/useCancellationSelection';
 import { useCancellationsListData } from './CancellationsTab/useCancellationsListData';
 import { useCancellationsPagination } from './CancellationsTab/useCancellationsPagination';
+import { CANCELLATION_KINDS } from './forms/CancellationForm';
 import { CancellationModals } from './modals/CancellationModals';
 import SettingsModal from './modals/SettingsModal';
 
@@ -39,6 +41,8 @@ function exportCancellations(cancellations: Cancellation[]) {
     Month: cancellation.month,
     Date: cancellation.date,
     Reason: cancellation.reason,
+    'What happened': CANCELLATION_KINDS[cancellation.kind ?? 'left'],
+    'Notice given on': cancellation.received_on,
     'Age Category': cancellation.age_group,
     Notes: cancellation.notes,
   }));
@@ -121,6 +125,7 @@ export default function CancellationsTab() {
         onExport={() => exportCancellations(filteredAndSearchedCancellations)}
         onAdd={() => openModal('addCancellation')}
       />
+      <CancellationAlerts />
       <CancellationSummaryFilters
         count={filteredAndSearchedCancellations.length}
         topReasons={topReasons}

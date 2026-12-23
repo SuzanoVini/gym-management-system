@@ -9,7 +9,7 @@ import { useSignupListModel } from './useSignupListModel';
 export function useSignupTabData(sortOrder: 'newest' | 'oldest') {
   const signupState = useSignups();
   const { intros } = useIntros();
-  const { cancellations } = useCancellations();
+  const { exits: cancellations } = useCancellations();
   const ui = useUIStore();
   const filters = useFilterStore((state) => state.filtersByTab.signups);
   const setFiltersForTab = useFilterStore((state) => state.setFilters);

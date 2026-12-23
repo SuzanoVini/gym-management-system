@@ -19,19 +19,20 @@ export const fetchMembers = async (): Promise<Member[]> => {
   return data || [];
 };
 
+/** When plans were last read from a roster upload. The rest arrives by webhook. */
 export const fetchLastMemberSyncAt = async (): Promise<string | null> => {
   const { data, error } = (await supabase
     .from('members')
-    .select('last_sync_at')
-    .not('last_sync_at', 'is', null)
-    .order('last_sync_at', { ascending: false })
+    .select('plan_synced_at')
+    .not('plan_synced_at', 'is', null)
+    .order('plan_synced_at', { ascending: false })
     .limit(1)
-    .maybeSingle()) as PostgrestMaybeSingleResponse<Pick<Member, 'last_sync_at'>>;
+    .maybeSingle()) as PostgrestMaybeSingleResponse<{ plan_synced_at: string | null }>;
 
   if (error) {
     throw error;
   }
-  return data?.last_sync_at ?? null;
+  return data?.plan_synced_at ?? null;
 };
 
 // Start of the unbroken attendance-webhook window. Null on any failure: the only
@@ -63,7 +64,10 @@ export const upsertMembers = async (
   for (const row of rows) {
     const { error } = await client
       .from('members')
-      .upsert({ ...row, last_sync_at: syncTime }, { onConflict: 'name_normalized' });
+      .upsert(
+        { ...row, last_sync_at: syncTime, plan_synced_at: syncTime },
+        { onConflict: 'name_normalized' }
+      );
 
     if (error) {
       errors.push(`Upsert failed for ${row.name}: ${error.message}`);

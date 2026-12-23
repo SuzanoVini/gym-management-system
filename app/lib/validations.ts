@@ -62,6 +62,9 @@ export const cancellationSchema = z.object({
   reason: z.string().min(1, 'Reason is required').max(200, 'Reason too long'), // Now dynamic from settings
   age_group: z.string().max(50, 'Age category too long').optional().or(z.literal('')),
   notes: z.string().max(500, 'Notes too long (max 500 characters)').optional().or(z.literal('')),
+  kind: z.enum(['left', 'asp_ended', 'regular_ended', 'plan_change']).optional(),
+  received_on: z.string().nullish(),
+  details_done_at: z.string().optional(),
 });
 
 /**

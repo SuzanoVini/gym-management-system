@@ -6,8 +6,16 @@ All notable user-visible changes to Gym Operations & Management System. The form
 
 ### Added
 
+- Members kept current by Zen Planner's people feed: new members, contact details, active or inactive (#5)
+- Cancellations record what happened and when notice was given, with an alert that walks through the ones missing details (#5)
+- A cancellation undoes itself when the member keeps training after their last day, and stands again if Zen Planner drops them later (#5)
+
 ### Changed
 
+- Plan changes and undone cancellations no longer count as members lost (#5)
+
 ### Fixed
+
+- A cancellation that was deleted or given another date no longer comes back on the next import (#5)
 
 ### Removed
