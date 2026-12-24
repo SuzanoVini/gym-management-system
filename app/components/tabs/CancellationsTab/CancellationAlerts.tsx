@@ -25,7 +25,7 @@ function PeopleLine({
 }: {
   people: AlertPerson[];
   text: string;
-  onOpen?: (person: AlertPerson) => void;
+  onOpen: (person: AlertPerson) => void;
 }) {
   if (people.length === 0) {
     return null;
@@ -36,13 +36,9 @@ function PeopleLine({
       {people.map((person, index) => (
         <span key={person.id}>
           {index > 0 && ', '}
-          {onOpen ? (
-            <button type="button" className="font-medium underline" onClick={() => onOpen(person)}>
-              {person.name}
-            </button>
-          ) : (
-            <span className="font-medium">{person.name}</span>
-          )}{' '}
+          <button type="button" className="font-medium underline" onClick={() => onOpen(person)}>
+            {person.name}
+          </button>{' '}
           ({formatDate(person.date)})
         </span>
       ))}
@@ -67,10 +63,6 @@ function AlertLists({
   return (
     <ul className="mt-2 space-y-1 text-sm text-gray-600">
       <PeopleLine
-        people={alerts.undone}
-        text="Undone automatically, still training after their last day:"
-      />
-      <PeopleLine
         people={alerts.still_student}
         text="Past their last day but still active in Zen Planner:"
         onOpen={(person) => onOpen(person.id)}
@@ -90,7 +82,7 @@ function AlertLists({
   );
 }
 
-/** What Zen Planner did on its own, and the cancellations still missing their details. */
+/** Cancellations someone has to look into. One the app undid by itself needs nothing. */
 export default function CancellationAlerts() {
   const [alerts, setAlerts] = useState<Alerts | null>(null);
   const [editing, setEditing] = useState<Partial<Cancellation> | null>(null);
@@ -143,9 +135,9 @@ export default function CancellationAlerts() {
   if (!alerts) {
     return null;
   }
-  const { needs_details: waiting, undone, still_student, left_without_email } = alerts;
+  const { needs_details: waiting, still_student, left_without_email } = alerts;
   const silent = feedIsSilent(alerts);
-  if (!silent && [waiting, undone, still_student, left_without_email].every((x) => !x.length)) {
+  if (!silent && [waiting, still_student, left_without_email].every((x) => !x.length)) {
     return null;
   }
 

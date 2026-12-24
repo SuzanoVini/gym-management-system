@@ -40,8 +40,11 @@ afterEach(() => {
   document.getElementById('modal-root')?.remove();
 });
 
-it('shows nothing when there is nothing to say', async () => {
-  jest.mocked(fetchCancellationAlerts).mockResolvedValue(none);
+it('shows nothing when there is nothing to do, even if a cancellation undid itself', async () => {
+  jest.mocked(fetchCancellationAlerts).mockResolvedValue({
+    ...none,
+    undone: [{ id: 'c2', name: 'Alex Example', date: '2026-12-01' }],
+  });
   const { container } = render(<CancellationAlerts />);
   await waitFor(() => expect(fetchCancellationAlerts).toHaveBeenCalled());
   expect(container).toBeEmptyDOMElement();
