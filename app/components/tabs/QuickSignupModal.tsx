@@ -6,7 +6,7 @@ import { updateIntroSignupStatus } from '@/lib/supabase/introTableActions';
 import { createSignup } from '@/lib/supabase/signups';
 import { monthAbbrFromDate, yearFromDate } from '@/lib/utils/date.utils';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import type { Intro } from '@/types';
+import type { Intro, SignupFormData } from '@/types';
 
 function toMonthAbbr(dateStr: string): string {
   return monthAbbrFromDate(dateStr) || 'Jan';
@@ -20,6 +20,17 @@ function today(): string {
   const iso = new Date().toISOString();
   const dateStr = iso.split('T')[0];
   return dateStr || '2000-01-01';
+}
+
+/** A sign-up that is already there is what was wanted. */
+async function addSignupOnce(signup: SignupFormData) {
+  try {
+    await createSignup(signup);
+  } catch (error) {
+    if ((error as { code?: string }).code !== '23505') {
+      throw error;
+    }
+  }
 }
 
 function MembershipSelect({
@@ -129,7 +140,7 @@ export default function QuickSignupModal({ intro, onClose, onSuccess }: Props) {
     }
 
     try {
-      await createSignup({
+      await addSignupOnce({
         name: intro.name,
         membership,
         membership_date: signupDate,

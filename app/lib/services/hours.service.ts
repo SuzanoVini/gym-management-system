@@ -1,7 +1,7 @@
 // app/lib/services/hours.service.ts
 
 import type { PostgrestResponse, PostgrestSingleResponse } from '@supabase/supabase-js';
-import type { StaffHours, StaffHoursFormData } from '@/types';
+import type { StaffHours, StaffHoursFormData, TimeEntry } from '@/types';
 import { buildQuickImportTimeEntries, type QuickImportEntry } from '../quick-import';
 import { supabase } from '../supabase/client';
 import { formatDateISO } from '../utils/date.utils';
@@ -241,22 +241,42 @@ export const updateStaffHoursField = async (
 /**
  * Persist parsed quick-import entries as time_entries rows for a staff member
  * and period. The aggregate_time_entries() DB trigger recomputes the
- * staff_hours totals from the inserted rows.
+ * staff_hours totals from the inserted rows. Lines already logged (same day, time, type and hours)
+ * are skipped, so pasting twice never pays twice. Returns how many were skipped.
  */
 export const saveQuickImportEntries = async (
   periodId: string,
   staffId: string,
   periodStartDate: string,
   entries: QuickImportEntry[]
-): Promise<void> => {
+): Promise<number> => {
   const staffHours = await ensureStaffHoursRow(periodId, staffId);
-  const rows = buildQuickImportTimeEntries(staffHours.id, periodStartDate, entries);
+  const key = (
+    row: Pick<TimeEntry, 'entry_date' | 'entry_type' | 'hours'> & {
+      notes?: string | null;
+      is_after_school_program?: boolean | null;
+    }
+  ) =>
+    [
+      row.entry_date,
+      row.entry_type,
+      Number(row.hours),
+      row.notes,
+      Boolean(row.is_after_school_program),
+    ].join('|');
+  const logged = new Set((await getTimeEntries(staffHours.id)).map(key));
+  const all = buildQuickImportTimeEntries(staffHours.id, periodStartDate, entries);
+  const rows = all.filter((row) => !logged.has(key(row)) && logged.add(key(row)));
+  if (rows.length === 0) {
+    return all.length;
+  }
 
   const { error } = await supabase.from('time_entries').insert(rows);
 
   if (error) {
     throw error;
   }
+  return all.length - rows.length;
 };
 
 /**

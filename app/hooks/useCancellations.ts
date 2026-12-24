@@ -13,6 +13,7 @@ import {
 import { supabase } from '@/lib/supabase/client';
 import { closeActiveHold } from '@/lib/supabase/holds';
 import { checkMemberStatus } from '@/lib/supabase/memberStatus';
+import { alreadyThere } from '@/lib/utils/duplicates';
 import { cancellationSchema, validate } from '@/lib/validations';
 import type { Cancellation, CancellationFormData } from '@/types';
 
@@ -66,10 +67,7 @@ export const useCancellations = () => {
           .limit(1)
           .maybeSingle();
         if (exactDup) {
-          errorHandler.notify(
-            `A cancellation for "${validation.data.name}" on this date already exists.`,
-            'warning'
-          );
+          throw alreadyThere(`${validation.data.name} already has a cancellation on that date.`);
         }
 
         // 2. Lifecycle check

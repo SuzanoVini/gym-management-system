@@ -198,7 +198,7 @@ export function createImportHandlers({
       throw new Error('Staff member not found');
     }
 
-    await saveQuickImportEntries(
+    const skipped = await saveQuickImportEntries(
       currentPeriod.id,
       staffId,
       currentPeriod.start_date,
@@ -206,7 +206,14 @@ export function createImportHandlers({
     );
 
     const message = formatQuickImportSummary(summary, staffMember.full_name);
-    errorHandler.notify(message, 'success');
+    if (skipped > 0) {
+      errorHandler.notify(
+        `${skipped} entries were already logged for ${staffMember.full_name}, so they were not added again.`,
+        'warning'
+      );
+    } else {
+      errorHandler.notify(message, 'success');
+    }
     await refreshHours();
   };
 

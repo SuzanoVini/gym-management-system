@@ -16,6 +16,7 @@ All notable user-visible changes to Gym Operations & Management System. The form
 
 ### Fixed
 
+- The same sign-up, hold, cancellation, intro or payroll quick import can't be saved twice; another sign-up for a membership someone already has asks first (#9)
 - A cancellation that was deleted or given another date no longer comes back on the next import (#5)
 
 ### Removed

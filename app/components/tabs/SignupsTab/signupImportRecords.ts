@@ -1,4 +1,5 @@
 import type { SignupCsvRecord } from '@/lib/csv';
+import { withoutRepeats } from '@/lib/utils/duplicates';
 import type { Signup } from '@/types';
 
 export function filterNewSignupRecords(
@@ -6,7 +7,11 @@ export function filterNewSignupRecords(
   signups: Signup[],
   importYear: number
 ) {
-  return records.filter((row) => {
+  return withoutRepeats(records, (row) => [
+    row.name,
+    row.membership,
+    row.membership_date ?? row.month,
+  ]).filter((row) => {
     if (!row.name || !row.month) {
       return false;
     }

@@ -4,6 +4,7 @@ import { type CancellationCsvRecord, parseCancellationsCSV } from '@/lib/csv';
 import { logger } from '@/lib/logger';
 import { deleteCancellationsByIds, importCancellations } from '@/lib/services/membership-tabs';
 import { closeActiveHold } from '@/lib/supabase/holds';
+import { withoutRepeats } from '@/lib/utils/duplicates';
 import type { Cancellation } from '@/types';
 
 interface Options {
@@ -42,15 +43,15 @@ function findNewCancellations(
   imported: CancellationCsvRecord[],
   existing: Cancellation[]
 ): { records: CancellationCsvRecord[]; duplicateCount: number } {
-  const records = imported.filter((row) => {
+  const once = withoutRepeats(imported, (row) => [row.name, row.date ?? row.month]);
+  const records = once.filter((row) => {
     if (!row.name || !row.month) {
       return false;
     }
     return !existing.some(
       (c) =>
         c.name.toLowerCase().trim() === row.name.toLowerCase().trim() &&
-        c.month === row.month &&
-        c.date === row.date
+        (c.date ? c.date === row.date : c.month === row.month && !row.date)
     );
   });
   return { records, duplicateCount: imported.length - records.length };
