@@ -68,7 +68,7 @@ The billing system sends an update whenever a person changes, so new members, co
 
 ### Cancellations that keep up
 
-A cancellation arrives by email with a name and a date, and nothing arrives when one is undone. The app watches what happens next: someone still a member who trains after their last day is counted as staying, and the exit stands again if the billing system drops them later. An alert walks staff through the ones missing details, such as whether the person left or only changed plan.
+A cancellation arrives by email with a name and a date, and nothing arrives when one is undone. The app watches what happens next: someone still a member who trains after their last day is counted as staying, and the exit stands again if the billing system drops them later. Staff are only asked when the answer matters: whether a child in the after-school program left the gym or just the program.
 
 ![Filling in what happened behind a cancellation](docs/media/cancellation-details.png)
 
