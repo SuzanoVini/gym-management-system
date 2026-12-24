@@ -3,6 +3,7 @@ import { useImportUndo } from '@/hooks/useImportUndo';
 import { type HoldCsvRecord, parseHoldsCSV } from '@/lib/csv';
 import { logger } from '@/lib/logger';
 import { deleteHoldsByIds, importHolds } from '@/lib/services/membership-tabs';
+import { withoutRepeats } from '@/lib/utils/duplicates';
 import type { Hold } from '@/types';
 
 interface UseHoldsImportOptions {
@@ -13,15 +14,14 @@ interface UseHoldsImportOptions {
 }
 
 function filterNewRecords(records: HoldCsvRecord[], holds: Hold[]): HoldCsvRecord[] {
-  return records.filter((row) => {
+  return withoutRepeats(records, (row) => [row.name, row.start ?? row.month]).filter((row) => {
     if (!row.name || !row.month) {
       return false;
     }
     const isDuplicate = holds.some(
       (hold) =>
         hold.name.toLowerCase().trim() === row.name.toLowerCase().trim() &&
-        hold.month === row.month &&
-        hold.start === row.start
+        (hold.start ? hold.start === row.start : hold.month === row.month && !row.start)
     );
     return !isDuplicate;
   });

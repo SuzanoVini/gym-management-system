@@ -22,6 +22,7 @@ jest.mock('@/lib/supabase/client', () => {
 import {
   ensureStaffHoursRow,
   getTimeEntries,
+  saveQuickImportEntries,
   setManualHours,
   updateStaffHoursField,
 } from '../hours.service';
@@ -41,6 +42,26 @@ describe('ensureStaffHoursRow', () => {
     const second = await ensureStaffHoursRow('period-1', 'staff-1');
     expect(second.id).toBe(first.id);
     expect(tables.staff_hours).toHaveLength(1);
+  });
+});
+
+describe('saveQuickImportEntries', () => {
+  it('logs a paste once, however often it is pasted, and keeps two classes of one day', async () => {
+    const entry = {
+      day: 5,
+      regularHours: 1,
+      overtimeHours: 0,
+      isAfterSchool: false,
+      hasMatClean: false,
+    };
+    const paste = [
+      { ...entry, time: '5pm-6pm' },
+      { ...entry, time: '6pm-7pm' },
+    ];
+    const save = () => saveQuickImportEntries('period-1', 'staff-1', '2026-07-01', paste);
+    expect(await save()).toBe(0);
+    expect(await save()).toBe(2);
+    expect(tables.time_entries).toHaveLength(2);
   });
 });
 

@@ -10,6 +10,7 @@ import {
   subscribeToHolds,
   updateHold,
 } from '@/lib/supabase/holds';
+import { alreadyThere } from '@/lib/utils/duplicates';
 import { holdSchema, validate } from '@/lib/validations';
 import type { Hold, HoldFormData } from '@/types';
 
@@ -67,10 +68,7 @@ export const useHolds = () => {
           .limit(1)
           .maybeSingle();
         if (exactDup) {
-          errorHandler.notify(
-            `A hold for "${sanitized.name}" with the same start date already exists.`,
-            'warning'
-          );
+          throw alreadyThere(`${sanitized.name} already has a hold starting that day.`);
         }
         await createHold({
           ...sanitized,

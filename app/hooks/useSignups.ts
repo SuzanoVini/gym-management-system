@@ -13,8 +13,38 @@ import {
   updateSignup,
 } from '@/lib/supabase/signups';
 import { yearFromDate } from '@/lib/utils/date.utils';
+import { alreadyThere } from '@/lib/utils/duplicates';
+import { escapeIlike } from '@/lib/utils/normalizePersonKey';
 import { signupSchema, validate } from '@/lib/validations';
 import type { Signup, SignupFormData } from '@/types';
+
+/** The same membership again is refused on the same day, and asked about on another. */
+async function isNewSignup(signup: {
+  name: string;
+  membership: string;
+  membership_date?: string | undefined;
+}) {
+  const { name, membership, membership_date: date } = signup;
+  const { data: before } = await supabase
+    .from('signups')
+    .select('membership_date')
+    .ilike('name', escapeIlike(name.trim()))
+    .eq('membership', membership)
+    .order('membership_date', { ascending: false });
+  if (before?.some((row) => row.membership_date === date)) {
+    throw alreadyThere(`${name} already has a ${membership} sign-up on that date.`);
+  }
+  const { isCurrentMember, signupDate } = await checkMemberStatus(name.trim());
+  if (!isCurrentMember) {
+    return true;
+  }
+  const notice = `${name} is already an active member (signed up ${signupDate}).`;
+  if (before?.length && !window.confirm(`${notice} Add another sign-up anyway?`)) {
+    return false;
+  }
+  errorHandler.notify(notice, 'warning');
+  return true;
+}
 
 export const useSignups = () => {
   const [signups, setSignups] = useState<Signup[]>([]);
@@ -57,28 +87,8 @@ export const useSignups = () => {
       }
 
       try {
-        // 1. Exact-date duplicate guard
-        const { data: exactDup } = await supabase
-          .from('signups')
-          .select('id')
-          .ilike('name', validation.data.name.trim())
-          .eq('membership_date', validation.data.membership_date ?? '')
-          .limit(1)
-          .maybeSingle();
-        if (exactDup) {
-          errorHandler.notify(
-            `A signup for "${validation.data.name}" on this date already exists.`,
-            'warning'
-          );
-        }
-
-        // 2. Lifecycle check
-        const memberStatus = await checkMemberStatus(validation.data.name.trim());
-        if (memberStatus.isCurrentMember) {
-          errorHandler.notify(
-            `${validation.data.name} is already an active member (signed up ${memberStatus.signupDate}). Saving anyway.`,
-            'warning'
-          );
+        if (!(await isNewSignup(validation.data))) {
+          return;
         }
         const year = validation.data.membership_date
           ? yearFromDate(validation.data.membership_date)

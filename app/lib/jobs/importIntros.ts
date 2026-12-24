@@ -176,6 +176,11 @@ async function importIntroMessage(
     ),
   });
 
+  if (insertError?.code === '23505') {
+    // Booked twice for the same time: one is enough.
+    ctx.skipped.push(`${booking.name} (${isoDate} ${booking.time}) - already exists`);
+    return;
+  }
   if (insertError) {
     ctx.errors.push(`Insert failed for ${booking.name}: ${insertError.message}`);
     return;

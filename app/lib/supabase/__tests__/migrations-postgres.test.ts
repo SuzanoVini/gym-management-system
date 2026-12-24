@@ -37,6 +37,28 @@ describe('migration chain in embedded PostgreSQL', () => {
     expect(result.rows.map((row) => row.enumlabel)).toEqual(EXPECTED_MEMBERSHIP_TYPES);
   });
 
+  it('refuses the same sign-up, intro, staff member or payroll period twice', async () => {
+    const once = [
+      `INSERT INTO signups (month, name, membership, membership_date)
+        VALUES ('Jul', '%Once Probe', 'Integrity', '2024-07-15')`,
+      `INSERT INTO intros (month, name, date, time, class)
+        VALUES ('Jul', '%Once Probe', '2024-07-15', '17:00', 'Kids')`,
+      `INSERT INTO staff_members (employee_id, full_name, job_title)
+        VALUES ('P%', '%Once Probe', 'Coach')`,
+    ];
+    for (const sql of once) {
+      await db.exec(sql.replaceAll('%', ''));
+      await expect(db.exec(sql.replaceAll('%', ' '))).rejects.toThrow('duplicate key');
+    }
+    const period = `INSERT INTO payroll_periods (period_label, start_date, end_date)
+      VALUES ('Probe', '2024-07-01', '2024-07-15')`;
+    await db.exec(period);
+    await expect(db.exec(period)).rejects.toThrow('duplicate key');
+    // Another class the same day is another intro.
+    await db.exec(`INSERT INTO intros (month, name, date, time, class)
+      VALUES ('Jul', 'Once Probe', '2024-07-15', '18:00', 'Kids')`);
+  });
+
   it('derives year from the date column on every lifecycle table', async () => {
     await db.exec(`
       INSERT INTO intros (month, name, date) VALUES ('Jul', 'Year Probe', '2024-07-15');

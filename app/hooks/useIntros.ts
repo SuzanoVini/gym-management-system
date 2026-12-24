@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { errorHandler } from '@/lib/errorHandler';
 import { supabase } from '@/lib/supabase/client';
 import { createIntro, deleteIntro, fetchIntros, updateIntro } from '@/lib/supabase/intros';
+import { alreadyThere } from '@/lib/utils/duplicates';
+import { escapeIlike } from '@/lib/utils/normalizePersonKey';
 import { introSchema, validate } from '@/lib/validations';
 import type { Intro, IntroFormData } from '@/types';
 
@@ -53,15 +55,17 @@ export const useIntros = () => {
         const sanitized = stripUndefined(validation.data) as IntroFormData;
         if (sanitized.date) {
           // spam-gate: allow — a manual add matching a spam booking should still warn as a duplicate
-          const { data: dup } = await supabase
+          const { data: sameDay } = await supabase
             .from('intros')
-            .select('id')
-            .ilike('name', sanitized.name.trim())
-            .eq('date', sanitized.date)
-            .maybeSingle();
-          if (dup) {
+            .select('time')
+            .ilike('name', escapeIlike(sanitized.name.trim()))
+            .eq('date', sanitized.date);
+          if (sameDay?.some((row) => row.time === sanitized.time)) {
+            throw alreadyThere(`${sanitized.name} already has an intro at that time.`);
+          }
+          if (sameDay?.length) {
             errorHandler.notify(
-              `An intro for "${sanitized.name}" on this date already exists.`,
+              `${sanitized.name} also has another intro that day, at ${sameDay[0]?.time}.`,
               'warning'
             );
           }

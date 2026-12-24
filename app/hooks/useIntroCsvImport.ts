@@ -5,6 +5,7 @@ import { reportConsoleError } from '@/lib/logger';
 import { buildSpamContacts, detectSpamSignals } from '@/lib/spam/detectSpamSignals';
 import { fetchSpamIntros } from '@/lib/supabase/intros';
 import { deleteIntroIds, insertIntroImport } from '@/lib/supabase/introTableActions';
+import { withoutRepeats } from '@/lib/utils/duplicates';
 import type { useUIStore } from '@/store/useUIStore';
 import type { Intro } from '@/types';
 
@@ -131,7 +132,7 @@ async function selectNewRecords(importPreviewData: IntroCsvRecord[], intros: Int
   const knownIntros = [...intros, ...spamIntros];
   const spamContacts = buildSpamContacts(spamIntros);
   return (
-    importPreviewData
+    withoutRepeats(importPreviewData, (row) => [row.name, row.date ?? row.month, row.time])
       .filter((row) => {
         if (!row.name || !row.month) {
           return false;
